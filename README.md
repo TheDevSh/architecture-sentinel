@@ -25,6 +25,7 @@ arch-sentinel/
 │   └── main.py                 FastAPI entry point and static UI hosting
 ├── frontend/                   demo UI (index.html, app.js, styles.css)
 ├── images/                     UI screenshots and screencast
+├── scripts/                    shared process checks for the local server scripts
 ├── tests/                      format-gate tests
 ├── .env.example               example environment settings
 ├── .gitignore
@@ -34,7 +35,9 @@ arch-sentinel/
 ├── LICENSE
 ├── QnA.md                      design rationale
 ├── README.md
-└── pyproject.toml              project metadata and dependencies
+├── pyproject.toml              project metadata and dependencies
+├── start.sh                    start the local server in the background
+└── stop.sh                     gracefully stop the local server
 ```
 
 ## Flow
@@ -100,6 +103,20 @@ Before specialist agents run, every review request goes through:
 Invalid diagrams return HTTP `422` and specialist LLMs are not called.
 
 ## Project Run
+
+From the repository root, start or stop the local server in the background:
+
+```bash
+./start.sh
+./stop.sh
+```
+
+Both scripts default to port `8000`. Pass the same port to both for a custom
+instance, for example `./start.sh 8001` and `./stop.sh 8001`. The scripts use
+`ss` (Linux) or `lsof` to identify the server. Startup logs are written to
+`.cache/arch-sentinel/`.
+
+To keep the server in the foreground instead:
 
 ```bash
 uv sync
