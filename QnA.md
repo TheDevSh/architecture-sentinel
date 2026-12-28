@@ -86,6 +86,7 @@ Hallucinations cannot be eliminated completely. The goal is to make invented cla
 
 Specialist agents never see junk input.
 
+- **Format gate** requires pasted text to be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation.
 - **Rule-based validator** checks for architecture keywords, component relationships (`->`, “calls”, etc.), and rejects code-like / clearly non-architecture text.
 - **Optional LLM validator** can add a semantic “is this high-level architecture?” check.
 - Failures return HTTP **`422`** and stop the pipeline.
@@ -261,6 +262,7 @@ The pipeline is:
 
 ```text
 text and/or image
+  → format gate for pasted diagram text
   → image parse (vision LLM or local OCR)
   → rule-based architecture validator (always)
   → optional LLM validator

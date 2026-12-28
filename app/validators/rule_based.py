@@ -3,6 +3,7 @@ import re
 
 from app.models.design_review import DesignReviewRequest
 from app.models.validation import DiagramValidationResult
+from app.validators.formats import check_diagram_format
 
 logger = logging.getLogger(__name__)
 
@@ -80,10 +81,45 @@ MIN_PASS_SCORE = 55
 class RuleBasedDiagramValidator:
     """Cheap in-house checks that a diagram looks like high-level architecture."""
 
-    def validate(self, request: DesignReviewRequest) -> DiagramValidationResult:
+    def validate(
+        self,
+        request: DesignReviewRequest,
+        format_source: str | None = None,
+        require_format: bool = True,
+    ) -> DiagramValidationResult:
         text = (request.diagram_text or "").strip()
         reasons: list[str] = []
         score = 100
+        detected_format: str | None = None
+        source_for_format = (
+            format_source if format_source is not None else text
+        )
+
+        if require_format:
+            format_result = check_diagram_format(source_for_format)
+            detected_format = format_result.detected_format
+            reasons.extend(format_result.reasons)
+            if not format_result.is_valid:
+                result = DiagramValidationResult(
+                    is_valid=False,
+                    score=0,
+                    reasons=reasons,
+                    validator="rule-based",
+                    diagram_text=text,
+                    detected_format=detected_format,
+                )
+                logger.info(
+                    "rule-based-validator: is_valid=%s score=%s format=%s",
+                    result.is_valid,
+                    result.score,
+                    result.detected_format,
+                )
+                return result
+        else:
+            detected_format = "image"
+            reasons.append(
+                "Image-extracted text is exempt from diagram-format restriction."
+            )
 
         if len(text) < MIN_LENGTH:
             reasons.append(
@@ -147,10 +183,12 @@ class RuleBasedDiagramValidator:
             reasons=reasons,
             validator="rule-based",
             diagram_text=text,
+            detected_format=detected_format,
         )
         logger.info(
-            "rule-based-validator: is_valid=%s score=%s",
+            "rule-based-validator: is_valid=%s score=%s format=%s",
             result.is_valid,
             result.score,
+            result.detected_format,
         )
         return result

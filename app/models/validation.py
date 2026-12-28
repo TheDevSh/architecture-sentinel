@@ -9,6 +9,7 @@ class DiagramValidationResult(BaseModel):
     reasons: List[str] = Field(default_factory=list)
     validator: Literal["rule-based", "llm", "pipeline"] = "pipeline"
     diagram_text: Optional[str] = None
+    detected_format: Optional[str] = None
 
 
 class DiagramValidationLLMOutput(BaseModel):

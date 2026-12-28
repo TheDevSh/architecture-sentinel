@@ -3,32 +3,38 @@ Multi-Agent Architecture Review
 
 ## Objective
 
+Arch Sentinel helps developers get a first-pass review of a system design. It accepts pasted diagram text, an image, or both, and validates the input before running specialist reviews for design, security, cost, availability, and resiliency. Each review returns a score, findings, and recommendations.
+
+The project also demonstrates multi-agent design: LangChain handles individual model calls, LangGraph runs specialists in parallel for a full review, and rule-based fallbacks let the app run without an LLM. The results are a starting point for human review.
 
 ## Repo Structure
-```
+
+```text
 arch-sentinel/
-├── backend/
-│   ├── agents/
-│   │   ├── design_agent.py
-│   │   ├── security_agent.py
-│   │   ├── cost_agent.py
-│   │   └── orchestrator.py
-│   │
-│   ├── prompts/
-│   ├── models/
-│   ├── services/
-│   └── main.py
-│
-├── frontend/
-│
-├── examples/
-│   ├── microservice.md
-│   ├── ecommerce.md
-│   └── banking.md
-│
-├── docs/
-│
-└── README.md
+├── .agents/skills/             repository review and documentation skills
+├── .cursor/rules/              project-specific editor guidance
+├── app/
+│   ├── agents/                 specialist agents, scoring, LangGraph orchestrator
+│   ├── api/
+│   │   └── routes/             home, health, and review endpoints
+│   ├── models/                 request, response, and LLM output schemas
+│   ├── prompts/                review and validation prompts
+│   ├── services/               LLM client, image parsing, validate-or-422 gate
+│   ├── validators/             format gate, rule-based checks, optional LLM validator
+│   ├── config.py               environment settings and LLM flags
+│   └── main.py                 FastAPI entry point and static UI hosting
+├── frontend/                   demo UI (index.html, app.js, styles.css)
+├── images/                     UI screenshots and screencast
+├── tests/                      format-gate tests
+├── .env.example               example environment settings
+├── .gitignore
+├── .python-version
+├── AGENTS.md                   contributor guide
+├── Arch-Sentinel-Flow.md       current runtime workflow
+├── LICENSE
+├── QnA.md                      design rationale
+├── README.md
+└── pyproject.toml              project metadata and dependencies
 ```
 
 ## Flow
@@ -76,9 +82,10 @@ cp .env.example .env
 
 Before specialist agents run, every review request goes through:
 
-1. **Image parsing** (if `diagram_image_base64` is provided) — vision LLM extracts architecture text
-2. **Rule-based validator** (always) — checks for architecture keywords, relationships, and rejects code-like input
-3. **LLM validator** (optional) — set `use_llm_validator: true` on the request, or `USE_LLM_VALIDATOR=true` in `.env`
+1. **Format gate** (when `diagram_text` is provided) — pasted text must be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation such as `Client -> API Gateway -> Service`
+2. **Image parsing** (if `diagram_image_base64` is provided) — vision LLM extracts architecture text. Image-only uploads skip the text format gate.
+3. **Rule-based validator** (always) — checks for architecture keywords, relationships, and rejects code-like input
+4. **LLM validator** (optional) — set `use_llm_validator: true` on the request, or `USE_LLM_VALIDATOR=true` in `.env`
 
 Invalid diagrams return HTTP `422` and specialist LLMs are not called.
 
@@ -97,7 +104,7 @@ The API also runs at `http://localhost:8000`. Interactive OpenAPI documentation 
 
 The frontend at `/` lets you:
 
-- Paste architecture diagram text
+- Paste architecture diagram text in Mermaid, PlantUML, Graphviz DOT, or arrow notation
 - Upload a diagram image
 - Choose review type (`full`, `design`, `security`, `cost`)
 - Choose review depth (`basic`, `standard`, `deep`)
@@ -196,6 +203,18 @@ curl -X POST http://localhost:8000/api/v1/reviews/full \
     "context": "Checkout flow",
     "review_depth": "standard",
     "use_llm_validator": true
+  }'
+```
+
+### Mermaid review
+
+```bash
+curl -X POST http://localhost:8000/api/v1/reviews/full \
+  -H "Content-Type: application/json" \
+  -d '{
+    "diagram_text": "flowchart LR\n  Client --> APIGateway[API Gateway]\n  APIGateway --> OrderService[Order Service]\n  OrderService --> PostgreSQL",
+    "context": "Public e-commerce checkout API",
+    "review_depth": "standard"
   }'
 ```
 

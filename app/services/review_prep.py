@@ -14,10 +14,17 @@ def prepare_or_reject(request: DesignReviewRequest) -> PreparedReviewInput:
     """
     prepared = _pipeline.prepare(request)
     if not prepared.validation.is_valid:
+        if (request.diagram_text or "").strip():
+            message = (
+                "Input must be a supported architecture diagram in Mermaid, "
+                "PlantUML, Graphviz DOT, or arrow notation."
+            )
+        else:
+            message = "Input does not look like a high-level architecture diagram."
         raise HTTPException(
             status_code=422,
             detail={
-                "message": "Input does not look like a high-level architecture diagram.",
+                "message": message,
                 "validation": prepared.validation.model_dump(),
                 "image_parsed": prepared.image_parsed,
             },

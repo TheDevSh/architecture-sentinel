@@ -55,7 +55,11 @@ Every review request follows the same gate: parse, validate, then review. Specia
 flowchart TD
     Start[POST /api/v1/reviews/...] --> Schema{DesignReviewRequest valid?}
     Schema -->|No| E422a[HTTP 422 schema error]
-    Schema -->|Yes| Image{diagram_image_base64 present?}
+    Schema -->|Yes| TextFmt{diagram_text present?}
+    TextFmt -->|Yes| Format{Supported diagram format?}
+    Format -->|No| E422b[HTTP 422 validation payload]
+    Format -->|Yes| Image{diagram_image_base64 present?}
+    TextFmt -->|No| Image
     Image -->|Yes| Parse[Extract text from image]
     Image -->|No| Combine[Use diagram_text]
     Parse --> Combine2[Combine pasted text and image text]
@@ -77,19 +81,24 @@ flowchart TD
 
 1. The UI or an API client posts JSON to a review endpoint.
 2. Pydantic validates `DesignReviewRequest`. At least one of `diagram_text` or `diagram_image_base64` is required.
-3. If an image is present, `app/services/image_parser.py` extracts text. When both text and image are sent, the image text is appended under a `[From image]` marker.
-4. `DiagramValidationPipeline` always runs `RuleBasedDiagramValidator`.
-5. The optional LLM validator runs only when the rule-based check passed **and** `use_llm_validator` or `USE_LLM_VALIDATOR` is true.
-6. Invalid diagrams return HTTP `422`. Specialist agents are not called.
-7. `/design`, `/cost`, and `/security` call one agent. `/full` goes through `ReviewOrchestrator`.
-8. The API returns JSON. The UI renders scores, findings, and recommendations after escaping API text.
+3. If `diagram_text` is present, it must be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation. Unsupported text is rejected before image parsing.
+4. If an image is present, `app/services/image_parser.py` extracts text. When both text and image are sent, the image text is appended under a `[From image]` marker. Image-only uploads skip the text format gate.
+5. `DiagramValidationPipeline` always runs `RuleBasedDiagramValidator`.
+6. The optional LLM validator runs only when the rule-based check passed **and** `use_llm_validator` or `USE_LLM_VALIDATOR` is true.
+7. Invalid diagrams return HTTP `422`. Specialist agents are not called.
+8. `/design`, `/cost`, and `/security` call one agent. `/full` goes through `ReviewOrchestrator`.
+9. The API returns JSON. The UI renders scores, findings, and recommendations after escaping API text.
 
 ## Input preparation and validation
 
 ```mermaid
 flowchart TD
     Req[DesignReviewRequest] --> Strip[Strip diagram_text]
-    Strip --> HasImg{Image present?}
+    Strip --> HasText{Pasted text present?}
+    HasText -->|Yes| Fmt[Detect Mermaid / PlantUML / Graphviz / arrow]
+    Fmt -->|Unsupported| Reject
+    Fmt -->|Supported| HasImg{Image present?}
+    HasText -->|No| HasImg
     HasImg -->|Yes| Decode[Decode base64 or data URL]
     Decode --> Vision{llm_enabled?}
     Vision -->|Yes| VLLM[Vision LLM extraction]
@@ -110,6 +119,19 @@ flowchart TD
     LV --> Merge[AND validity, min score, merge reasons]
     Merge --> Accept
 ```
+
+### Diagram format gate
+
+When `diagram_text` is provided, `app/validators/formats.py` accepts only:
+
+| Format | How it is recognized |
+|---|---|
+| Mermaid | `flowchart`, `graph`, `C4Context`/`C4Container`/`C4Component`/`C4Dynamic`/`C4Deployment`, or `architecture-beta`, with at least one relationship |
+| PlantUML | `@startuml` ... `@enduml` with component relationships; class diagrams are rejected |
+| Graphviz DOT | `digraph`/`graph` with a `{ ... }` body and edges |
+| Arrow notation | Lines such as `Client -> API Gateway -> Order Service` |
+
+Markdown fences such as ```` ```mermaid ```` are unwrapped. Sequence, class, pie, and other non-architecture Mermaid types are rejected. Image-only OCR/vision text skips this gate and still goes through the architecture checks.
 
 ### Rule-based validator
 
@@ -256,7 +278,7 @@ Used by `POST /api/v1/reviews/design`, `/cost`, `/security`, and `/full`.
 
 | Field | Type | Required | Default | Notes |
 |---|---|---|---|---|
-| `diagram_text` | string or null | One of text or image | `null` | High-level architecture description |
+| `diagram_text` | string or null | One of text or image | `null` | Mermaid, PlantUML, Graphviz DOT, or arrow-notation architecture diagram |
 | `diagram_image_base64` | string or null | One of text or image | `null` | Raw base64 or a data URL |
 | `diagram_image_media_type` | string | No | `image/png` | Used when the payload is not a data URL |
 | `context` | string or null | No | `null` | Extra system context such as traffic or data sensitivity |
@@ -265,7 +287,7 @@ Used by `POST /api/v1/reviews/design`, `/cost`, `/security`, and `/full`.
 
 The UI can send:
 
-- Pasted diagram text
+- Pasted diagram text in Mermaid, PlantUML, Graphviz DOT, or arrow notation
 - Optional free-text context
 - An image file: PNG, JPEG, WebP, or GIF
 - Review type: `full`, `design`, `security`, or `cost`
@@ -349,6 +371,7 @@ Returned by `/full`.
 | `reasons` | string[] | Human-readable check results |
 | `validator` | `rule-based` \| `llm` \| `pipeline` | Public responses use `pipeline` |
 | `diagram_text` | string or null | Text that was validated, including image extraction |
+| `detected_format` | string or null | `mermaid`, `plantuml`, `graphviz`, `arrow`, or `image` |
 
 ### Error outputs
 
@@ -356,7 +379,7 @@ Returned by `/full`.
 |---|---|---|
 | Missing both `diagram_text` and `diagram_image_base64` | 422 | FastAPI/Pydantic `detail` list |
 | Invalid `review_depth` or other schema errors | 422 | FastAPI/Pydantic `detail` list |
-| Input fails architecture validation | 422 | `detail.message`, `detail.validation`, `detail.image_parsed` |
+| Pasted text is not a supported diagram format, or input fails architecture validation | 422 | `detail.message`, `detail.validation`, `detail.image_parsed` |
 | Image base64 cannot be decoded, or OCR/vision extraction fails | 500 | Unhandled server error in the current code |
 
 Example validation rejection:
@@ -364,17 +387,17 @@ Example validation rejection:
 ```json
 {
   "detail": {
-    "message": "Input does not look like a high-level architecture diagram.",
+    "message": "Input must be a supported architecture diagram in Mermaid, PlantUML, Graphviz DOT, or arrow notation.",
     "validation": {
       "is_valid": false,
-      "score": 15,
+      "score": 0,
       "reasons": [
-        "Too few architecture component keywords (found 0, need at least 2).",
-        "No component relationships found (expected arrows like '->' or words like 'calls'/'connects').",
-        "Looks like source code rather than a high-level architecture diagram."
+        "Diagram text is not in a supported format.",
+        "Supported diagram text formats: Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation such as 'Client -> API Gateway -> Service'."
       ],
       "validator": "pipeline",
-      "diagram_text": "def hello(): print(\"world\")"
+      "diagram_text": "def hello(): print(\"world\")",
+      "detected_format": null
     },
     "image_parsed": false
   }
