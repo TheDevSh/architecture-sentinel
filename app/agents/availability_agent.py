@@ -1,7 +1,5 @@
 import logging
 
-from langchain_core.runnables import Runnable
-
 from app.agents.scoring import score_from_findings
 from app.models.availability_agent_review import AvailabilityAgentLLMOutput
 from app.models.design_review import (
@@ -10,44 +8,31 @@ from app.models.design_review import (
     DesignReviewResponse,
 )
 from app.prompts.availability_review import AVAILABILITY_REVIEW_PROMPT
-from app.services.llm import get_chat_model
+from app.services.llm import invoke_diagram_prompt
 
 logger = logging.getLogger(__name__)
 
 
 class AvailabilityAgent:
-    def __init__(self) -> None:
-        self._llm_chain = self._build_llm_chain()
-
-    def _build_llm_chain(self) -> Runnable | None:
-        chat_model = get_chat_model()
-        if chat_model is None:
-            return None
-
-        structured_model = chat_model.with_structured_output(AvailabilityAgentLLMOutput)
-        return AVAILABILITY_REVIEW_PROMPT | structured_model
-
     def review(self, request: DesignReviewRequest) -> DesignReviewResponse:
-        if self._llm_chain is not None:
-            try:
-                logger.info("availability-agent: calling LLM")
-                return self._llm_review(request)
-            except Exception:
-                logger.exception(
-                    "availability-agent: LLM call failed, falling back to rule-based review"
-                )
-                return self._rule_based_review(request)
-
-        logger.info("availability-agent: LLM unavailable, using rule-based review")
+        try:
+            response = self._llm_review(request)
+            if response is not None:
+                return response
+        except Exception as exc:
+            logger.warning(
+                "availability-agent: LLM failed (%s), using rules", type(exc).__name__
+            )
+        else:
+            logger.info("availability-agent: LLM unavailable, using rules")
         return self._rule_based_review(request)
 
-    def _llm_review(self, request: DesignReviewRequest) -> DesignReviewResponse:
-        result: AvailabilityAgentLLMOutput = self._llm_chain.invoke(
-            {
-                "diagram_text": request.diagram_text,
-                "context": request.context or "No additional context provided.",
-            }
+    def _llm_review(self, request: DesignReviewRequest) -> DesignReviewResponse | None:
+        result = invoke_diagram_prompt(
+            request, AVAILABILITY_REVIEW_PROMPT, AvailabilityAgentLLMOutput
         )
+        if result is None:
+            return None
 
         findings = result.findings
         score = score_from_findings(findings)

@@ -1,7 +1,7 @@
 import logging
 from pathlib import Path
 
-import app.config  # noqa: F401 — load .env before agents initialize LLM clients
+import app.config  # noqa: F401 — load runtime configuration before wiring routes
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse

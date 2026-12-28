@@ -1,7 +1,7 @@
 from pydantic import BaseModel, model_validator
 from typing import List, Literal, Optional
 
-from app.models.validation import DiagramValidationResult
+from app.models.validation import DiagramValidationResult, ReviewDepth
 
 
 Severity = Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"]
@@ -22,7 +22,7 @@ class DesignReviewRequest(BaseModel):
     diagram_image_base64: Optional[str] = None
     diagram_image_media_type: str = "image/png"
     context: Optional[str] = None
-    review_depth: Literal["basic", "standard", "deep"] = "standard"
+    review_depth: ReviewDepth = "standard"
     use_llm_validator: Optional[bool] = None
 
     @model_validator(mode="after")
