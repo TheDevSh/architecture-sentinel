@@ -1,0 +1,34 @@
+---
+description: Arch Sentinel always-on agent constraints. Read AGENTS.md for architecture, commands, and conventions.
+alwaysApply: true
+---
+
+# Arch Sentinel agent rules
+
+Read `AGENTS.md` before changing code. That file is the project source of truth. This rule is the short always-on checklist.
+
+## Do
+
+- Prefix Python commands with `uv run`. Use Python 3.14+.
+- Keep the layout in `AGENTS.md`: agents in `app/agents/`, prompts in `app/prompts/`, schemas in `app/models/`, validation in `app/validators/`.
+- Validate first via `review_prep.prepare_or_reject()`. Specialist agents must not run on unvalidated input.
+- Keep specialist boundaries. Each agent reviews one concern and implements `review(DesignReviewRequest) -> DesignReviewResponse`.
+- Keep LLM fallback: if the LLM path is off or throws, use the rule-based review. Do not crash the request.
+- Keep aggregation mechanical. Do not add a second free-form LLM rewrite of the final summary.
+- Match existing public request/response fields unless the task is an intentional API change.
+- Escape API text with `escapeHtml()` before inserting it into the DOM.
+- When behavior changes, add focused tests under `tests/`, or exercise the affected API/UI path if no test runner exists yet.
+- Verify rule-based mode still works: `USE_LLM_REIVEWS` unset/false, then `uv run python -c "from app.main import app"`.
+
+## Do not
+
+- Read, print, log, or commit `.env` or secrets.
+- Send diagram images or review text to an LLM unless `llm_enabled()` is true.
+- Weaken the rule-based validator just to make a sample request pass.
+- Add `pytest`, `ruff`, `mypy`, or other third-party dependencies without asking.
+- Change the public API shape, including `review_depth=deep`, without a reason.
+- Invent findings for areas the diagram does not support.
+
+## Ask first
+
+Ask before adding dependencies, changing the public API, or enabling live OpenAI calls in tests.

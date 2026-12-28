@@ -3,7 +3,7 @@ from typing import Annotated, TypedDict
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Send
 
-from app.agents.availibility_agent import AvailabilityAgent
+from app.agents.availability_agent import AvailabilityAgent
 from app.agents.cost_agent import CostAgent
 from app.agents.design_agent import DesignAgent
 from app.agents.resiliency_agent import ResiliencyAgent

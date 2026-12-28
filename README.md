@@ -1,6 +1,11 @@
-# arch-sentinel
-Multi-Agent Architecture Review Platform
+# Architecture Sentinel
+Multi-Agent Architecture Review
 
+## Objective
+
+
+## Repo Structure
+```
 arch-sentinel/
 ├── backend/
 │   ├── agents/
@@ -24,8 +29,9 @@ arch-sentinel/
 ├── docs/
 │
 └── README.md
+```
 
-
+## Flow
 ```mermaid
 flowchart LR
     API[FastAPI endpoint] --> ORCH[Orchestrator graph]
@@ -42,18 +48,17 @@ flowchart LR
     AGG --> RESP[Combined review response]
 ```
 
-State — shared object passed between nodes (diagram text, context, each agent's results).
-Nodes — each agent is one node; it reads state, runs its logic, writes back findings.
-Edges — define order: fan-out to agents in parallel, then fan-in to an aggregator.
-Aggregator — merges findings, computes an overall score, builds the final summary.
+- State — shared object passed between nodes (diagram text, context, each agent's results).
+- Nodes — each agent is one node; it reads state, runs its logic, writes back findings.
+- Edges — define order: fan-out to agents in parallel, then fan-in to an aggregator.
+- Aggregator — merges findings, computes an overall score, builds the final summary.
 
 
 ## Key Libraries Used
-LangGraph - Orchestrates parallel agents + aggregation results from each agent.
-LangChain - Powers LLM reasoning inside each specialist agent
+- LangGraph - Orchestrates parallel agents + aggregation results from each agent.
+- LangChain - Powers LLM reasoning inside each specialist agent
 
 ## LLM setup (optional)
-
 The review agents use LangChain + OpenAI when credentials are configured.
 Without an API key, they fall back to rule-based checks.
 
@@ -92,12 +97,12 @@ The API also runs at `http://localhost:8000`. Interactive OpenAPI documentation 
 
 The frontend at `/` lets you:
 
-- paste architecture diagram text
-- upload a diagram image
-- choose review type (`full`, `design`, `security`, `cost`)
-- choose review depth (`basic`, `standard`, `deep`)
-- optionally enable the LLM diagram validator
-- view scores and findings returned by the API
+- Paste architecture diagram text
+- Upload a diagram image
+- Choose review type (`full`, `design`, `security`, `cost`)
+- Choose review depth (`basic`, `standard`, `deep`)
+- Optionally enable the LLM diagram validator
+- View scores and findings returned by the API
 
 ## API examples
 
