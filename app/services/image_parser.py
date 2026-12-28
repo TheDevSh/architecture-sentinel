@@ -5,8 +5,10 @@ import re
 from functools import lru_cache
 
 from langchain_core.messages import HumanMessage
+from langchain_openai import ChatOpenAI
 from PIL import Image
 
+from app.models.validation import ReviewDepth
 from app.services.llm import get_chat_model
 
 logger = logging.getLogger(__name__)
@@ -63,11 +65,7 @@ def _parse_with_ocr(image_bytes: bytes) -> str:
     return text
 
 
-def _parse_with_llm(image_bytes: bytes, media_type: str) -> str:
-    chat_model = get_chat_model()
-    if chat_model is None:
-        raise RuntimeError("LLM image parsing unavailable (no OPENAI_API_KEY).")
-
+def _parse_with_llm(chat_model: ChatOpenAI, image_bytes: bytes, media_type: str) -> str:
     raw_b64 = base64.b64encode(image_bytes).decode("ascii")
     data_url = f"data:{media_type};base64,{raw_b64}"
     prompt = (
@@ -79,7 +77,7 @@ def _parse_with_llm(image_bytes: bytes, media_type: str) -> str:
         "If the image is not an architecture diagram, say so briefly."
     )
 
-    logger.info("image-parser: calling vision LLM to extract diagram text")
+    logger.info("image-parser: calling vision model=%s", chat_model.model_name)
     message = HumanMessage(
         content=[
             {"type": "text", "text": prompt},
@@ -96,22 +94,21 @@ def _parse_with_llm(image_bytes: bytes, media_type: str) -> str:
 
 
 def parse_architecture_image(
-    image_base64: str, media_type: str = "image/png"
+    image_base64: str,
+    media_type: str = "image/png",
+    *,
+    review_depth: ReviewDepth = "standard",
 ) -> str:
-    """
-    Extract architecture text from an image.
-
-    Prefer a vision LLM when OPENAI_API_KEY is set.
-    Otherwise fall back to local OCR (no API key required).
-    """
+    """Extract diagram text using the depth's vision model or local OCR."""
     resolved_media_type, image_bytes = _decode_image_bytes(image_base64, media_type)
 
-    if get_chat_model() is not None:
-        try:
-            return _parse_with_llm(image_bytes, resolved_media_type)
-        except Exception:
-            logger.exception(
-                "image-parser: vision LLM failed, falling back to local OCR"
-            )
+    try:
+        chat_model = get_chat_model(review_depth)
+        if chat_model is not None:
+            return _parse_with_llm(chat_model, image_bytes, resolved_media_type)
+    except Exception as exc:
+        logger.warning(
+            "image-parser: vision LLM failed (%s), using local OCR", type(exc).__name__
+        )
 
     return _parse_with_ocr(image_bytes)

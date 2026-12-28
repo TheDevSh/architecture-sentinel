@@ -28,7 +28,7 @@ Reasons:
 - **Explicit graph** — nodes (agents + aggregator) and edges (fan-out / fan-in) make the control flow visible and debuggable.
 - **Shared state** — `ReviewState` carries the request, per-agent results, validation metadata, and the final response.
 - **Parallelism** — `Send` fans out to selected agents; results merge via an `Annotated` reducer.
-- **Conditional depth** — `review_depth` chooses which agents run (`basic` vs `standard`/`deep`) without changing agent internals.
+- **Conditional depth** — `review_depth` chooses the LLM tier and, on `/full`, which agents run.
 - **Learning goal match** — this project is meant to teach agentic orchestration; LangGraph is purpose-built for that.
 
 A single giant prompt could “review everything,” but it would be harder to specialize prompts, fail partially, scale agents independently, or explain which concern produced which finding.
@@ -288,8 +288,8 @@ Rule-based runs first. LLM validator is optional (`use_llm_validator` / `USE_LLM
 
 Yes.
 
-1. **Preferred when API key exists:** vision LLM extracts a structured architecture description
-2. **Fallback / no key:** local OCR via `rapidocr-onnxruntime` + Pillow
+1. **When LLM mode is enabled:** the model selected by review depth extracts an architecture description.
+2. **When LLM mode is off or extraction fails:** local OCR via `rapidocr-onnxruntime` + Pillow.
 
 OCR is weaker on complex box/arrow diagrams, so combining image + pasted `diagram_text` is often best.
 
@@ -325,22 +325,20 @@ Logs explicitly say whether the LLM path or rule-based path ran.
 
 Not by default.
 
-Today all agents share one model via `get_chat_model()` / `OPENAI_MODEL`.
-
-Differentiation comes from **prompts and schemas**, not model choice.
-
-Use different models later only when there is a concrete need (e.g. stronger model for security, cheaper model for cost). Premature per-agent model sprawl adds cost and operational complexity.
+All agents in a request share the model selected by `review_depth`. Their
+prompts and schemas still define each specialist's role.
 
 ---
 
 ## What does `review_depth` mean?
 
-It controls *which agents run*, not how verbose the LLM is:
+It selects the model for any LLM calls and changes specialist coverage for full reviews:
 
-- `basic` → design + security
-- `standard` / `deep` → all specialists (today)
+- `basic` → `gpt-4o-mini` by default; design + security on `/full`.
+- `standard` → `gpt-4o` by default; all specialists on `/full`.
+- `deep` → `gpt-4.1` by default; the same specialists as Standard, with a more capable model.
 
-`deep` is reserved for future heavier checkers (e.g. data-flow / scalability modules) without changing the API shape.
+Single-concern reviews use the selected model and keep their one specialist.
 
 ---
 

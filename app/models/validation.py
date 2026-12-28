@@ -2,6 +2,8 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field
 
+ReviewDepth = Literal["basic", "standard", "deep"]
+
 
 class DiagramValidationResult(BaseModel):
     is_valid: bool
@@ -22,6 +24,6 @@ class DiagramValidationLLMOutput(BaseModel):
 class PreparedReviewInput(BaseModel):
     diagram_text: str
     context: Optional[str] = None
-    review_depth: Literal["basic", "standard", "deep"] = "standard"
+    review_depth: ReviewDepth = "standard"
     validation: DiagramValidationResult
     image_parsed: bool = False

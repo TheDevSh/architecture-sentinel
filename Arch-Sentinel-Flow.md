@@ -115,6 +115,7 @@ flowchart TD
     WantLLM -->|Yes| Avail{LLM validator available?}
     Avail -->|No| Note[Keep rule-based result and add reason]
     Avail -->|Yes| LV[LLMDiagramValidator]
+    LV -->|LLM failure| Note
     Note --> Accept
     LV --> Merge[AND validity, min score, merge reasons]
     Merge --> Accept
@@ -184,7 +185,8 @@ flowchart LR
 
 There are no dedicated `/availability` or `/resiliency` HTTP routes. Those specialists run only inside `/full`.
 
-`review_depth` changes agent selection only on `/full`. Single-concern routes always run their one agent.
+`review_depth` selects the LLM model on every review route. It changes agent
+selection only on `/full`; single-concern routes always run their one agent.
 
 ## Full-review orchestration
 
@@ -212,7 +214,7 @@ flowchart TD
 | `standard` | `design`, `security`, `cost`, `availability`, `resiliency` |
 | `deep` | Same five agents as `standard` today |
 
-`deep` is reserved for future heavier checkers. The public field stays in the API.
+Deep uses a more capable model by default without adding more specialists.
 
 Selected agents run in parallel through LangGraph `Send`. Per-agent results merge with an annotated dict reducer. The aggregator then:
 
@@ -233,7 +235,7 @@ agent.review(DesignReviewRequest) -> DesignReviewResponse
 
 ```mermaid
 flowchart TD
-    In[Prepared diagram_text + context] --> Enabled{LLM chain built?}
+    In[Prepared diagram_text + context + review_depth] --> Enabled{LLM enabled?}
     Enabled -->|Yes| Call[LangChain structured output]
     Call -->|Success| Score[score_from_findings]
     Call -->|Exception| Rules[Rule-based review]
@@ -248,7 +250,9 @@ When the LLM path is enabled, each agent builds:
 ChatPromptTemplate | ChatOpenAI.with_structured_output(...)
 ```
 
-All agents share one model from `get_chat_model()` with `temperature=0`. Specialization comes from prompts and output schemas.
+All agents in a request share its model from `get_chat_model(review_depth)` with
+`temperature=0`. Vision extraction and optional semantic validation use the same
+model tier. Specialization comes from prompts and output schemas.
 
 | Agent | Concern | Rule-based fallback looks for |
 |---|---|---|
@@ -282,7 +286,7 @@ Used by `POST /api/v1/reviews/design`, `/cost`, `/security`, and `/full`.
 | `diagram_image_base64` | string or null | One of text or image | `null` | Raw base64 or a data URL |
 | `diagram_image_media_type` | string | No | `image/png` | Used when the payload is not a data URL |
 | `context` | string or null | No | `null` | Extra system context such as traffic or data sensitivity |
-| `review_depth` | `basic` \| `standard` \| `deep` | No | `standard` | Selects agents on `/full` only |
+| `review_depth` | `basic` \| `standard` \| `deep` | No | `standard` | Selects the LLM model and, on `/full`, the specialists |
 | `use_llm_validator` | boolean or null | No | `null` | `null` falls back to `USE_LLM_VALIDATOR` |
 
 The UI can send:
@@ -315,7 +319,9 @@ Client -> API Gateway -> Order Service -> PostgreSQL
 | Variable | Default | Role |
 |---|---|---|
 | `OPENAI_API_KEY` | unset | Required for any LLM path |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Shared model for validators, vision parsing, and agents |
+| `OPENAI_MODEL_BASIC` | `gpt-4o-mini` | Model for Basic reviews |
+| `OPENAI_MODEL_STANDARD` | `gpt-4o` | Model for Standard reviews; falls back to `OPENAI_MODEL` if set |
+| `OPENAI_MODEL_DEEP` | `gpt-4.1` | Model for Deep reviews |
 | `USE_LLM_REIVEWS` | `false` | Master switch for LLM reviews, vision parsing, and the LLM validator |
 | `USE_LLM_VALIDATOR` | `false` | Default for the optional semantic diagram validator |
 

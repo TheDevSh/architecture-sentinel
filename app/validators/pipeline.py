@@ -58,6 +58,7 @@ class DiagramValidationPipeline:
             parsed = parse_architecture_image(
                 request.diagram_image_base64,
                 request.diagram_image_media_type,
+                review_depth=request.review_depth,
             )
             image_parsed = True
             if diagram_text:
@@ -86,8 +87,8 @@ class DiagramValidationPipeline:
         )
 
         if is_valid and use_llm:
-            if self._llm_validator.available:
-                llm_result = self._llm_validator.validate(prepared_request)
+            llm_result = self._llm_validator.validate(prepared_request)
+            if llm_result is not None:
                 reasons.extend(llm_result.reasons)
                 score = min(score, llm_result.score)
                 is_valid = is_valid and llm_result.is_valid

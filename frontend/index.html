@@ -76,13 +76,17 @@
 
             <label class="field">
               <span>Review depth</span>
-              <select id="review-depth" name="review_depth">
-                <option value="basic">Basic</option>
-                <option value="standard" selected>Standard</option>
-                <option value="deep">Deep</option>
+              <select id="review-depth" name="review_depth" aria-describedby="review-depth-help">
+                <option value="basic">Basic — fast</option>
+                <option value="standard" selected>Standard — balanced</option>
+                <option value="deep">Deep — more capable</option>
               </select>
             </label>
           </div>
+          <p id="review-depth-help" class="hint">
+            Depth selects the model when LLM reviews are enabled. For full reviews,
+            Basic runs two specialists; Standard and Deep run all five.
+          </p>
 
           <label class="check">
             <input id="use-llm-validator" type="checkbox" />

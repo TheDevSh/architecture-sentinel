@@ -25,6 +25,7 @@ arch-sentinel/
 │   └── main.py                 FastAPI entry point and static UI hosting
 ├── frontend/                   demo UI (index.html, app.js, styles.css)
 ├── images/                     UI screenshots and screencast
+├── scripts/                    shared process checks for the local server scripts
 ├── tests/                      format-gate tests
 ├── .env.example               example environment settings
 ├── .gitignore
@@ -34,7 +35,9 @@ arch-sentinel/
 ├── LICENSE
 ├── QnA.md                      design rationale
 ├── README.md
-└── pyproject.toml              project metadata and dependencies
+├── pyproject.toml              project metadata and dependencies
+├── start.sh                    start the local server in the background
+└── stop.sh                     gracefully stop the local server
 ```
 
 ## Flow
@@ -65,31 +68,55 @@ flowchart LR
 - LangChain - Powers LLM reasoning inside each specialist agent
 
 ## LLM setup (optional)
-The review agents use LangChain + OpenAI when credentials are configured.
-Without an API key, they fall back to rule-based checks.
-
-Image parsing and the optional LLM diagram validator also require `OPENAI_API_KEY`
-for the vision-LLM path. Without an API key, uploaded images are parsed with
-**local OCR** (`rapidocr-onnxruntime`) instead.
+Set `OPENAI_API_KEY` and `USE_LLM_REIVEWS=true` (note the spelling) to enable
+OpenAI. Otherwise, reviews use rule-based checks and images use local OCR.
 
 ```bash
 cp .env.example .env
-# add your OPENAI_API_KEY to .env
-# optional: USE_LLM_VALIDATOR=true
+# Set OPENAI_API_KEY and USE_LLM_REIVEWS=true in .env
 ```
+
+The UI's Review depth selector and the API's `review_depth` field choose the
+model for specialist reviews, image extraction, and the optional LLM validator:
+
+- **Basic:** `gpt-4o-mini`, the fast option.
+- **Standard** (default): `gpt-4o`, the balanced option.
+- **Deep:** `gpt-4.1`, the more capable option.
+
+Override the tiers with `OPENAI_MODEL_BASIC`, `OPENAI_MODEL_STANDARD`, and
+`OPENAI_MODEL_DEEP`. A legacy `OPENAI_MODEL` setting applies only to Standard
+when `OPENAI_MODEL_STANDARD` is unset. Use models that support image input and
+structured outputs if you use both text and image reviews.
+
+On `/full`, Basic runs design and security; Standard and Deep run all five
+specialists. Single-concern reviews always run one specialist at the selected depth.
 
 ## Validation gate
 
 Before specialist agents run, every review request goes through:
 
 1. **Format gate** (when `diagram_text` is provided) — pasted text must be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation such as `Client -> API Gateway -> Service`
-2. **Image parsing** (if `diagram_image_base64` is provided) — vision LLM extracts architecture text. Image-only uploads skip the text format gate.
+2. **Image parsing** (if `diagram_image_base64` is provided) — the vision model or local OCR extracts architecture text. Image-only uploads skip the text format gate.
 3. **Rule-based validator** (always) — checks for architecture keywords, relationships, and rejects code-like input
-4. **LLM validator** (optional) — set `use_llm_validator: true` on the request, or `USE_LLM_VALIDATOR=true` in `.env`
+4. **LLM validator** (optional) — when LLM mode is enabled, set `use_llm_validator: true` on the request or `USE_LLM_VALIDATOR=true` in `.env`. If the model is unavailable, the rule-based result still applies.
 
 Invalid diagrams return HTTP `422` and specialist LLMs are not called.
 
 ## Project Run
+
+From the repository root, start or stop the local server in the background:
+
+```bash
+./start.sh
+./stop.sh
+```
+
+Both scripts default to port `8000`. Pass the same port to both for a custom
+instance, for example `./start.sh 8001` and `./stop.sh 8001`. The scripts use
+`ss` (Linux) or `lsof` to identify the server. Startup logs are written to
+`.cache/arch-sentinel/`.
+
+To keep the server in the foreground instead:
 
 ```bash
 uv sync

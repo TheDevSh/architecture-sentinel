@@ -62,7 +62,7 @@ UI (/) or API client
 
 - `review_depth=basic` runs `design` + `security`
 - `review_depth=standard` and `deep` currently run all five specialists
-- `deep` is reserved for future heavier checkers; do not change the public API shape without a reason
+- `review_depth` selects the LLM tier on every review route, including single-concern routes
 - Agents run in parallel via `Send`
 - The aggregator merges findings, sorts by severity, dedupes recommendations, and averages agent scores
 - Aggregation is mechanical. Do not add a second free-form LLM rewrite of the final summary.
@@ -115,7 +115,7 @@ app/
     rule_based.py
     llm_validator.py
 frontend/                 demo UI
-tests/                    empty placeholder; add tests here
+tests/                    unittest tests for diagram formats and model routing
 examples/                 empty placeholder
 docs/                     empty placeholder
 ```
@@ -149,7 +149,9 @@ Copy `.env.example` to `.env` for local LLM use. Never commit `.env`.
 | Variable | Default | Role |
 |---|---|---|
 | `OPENAI_API_KEY` | unset | Required for any LLM path |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Shared model for all agents |
+| `OPENAI_MODEL_BASIC` | `gpt-4o-mini` | Model for Basic reviews |
+| `OPENAI_MODEL_STANDARD` | `gpt-4o` | Model for Standard reviews; falls back to `OPENAI_MODEL` if set |
+| `OPENAI_MODEL_DEEP` | `gpt-4.1` | Model for Deep reviews |
 | `USE_LLM_REIVEWS` | `false` | Master switch for LLM reviews, vision parsing, and the LLM validator. Existing spelling is `REIVEWS`. |
 | `USE_LLM_VALIDATOR` | `false` | Default for the optional semantic diagram validator |
 
@@ -166,7 +168,7 @@ Without the LLM path, agents use rule-based checks and image parsing uses local 
 - Keep specialist prompts grounded: analyze only the provided diagram/context, do not invent findings for areas that look fine, and stay inside that agent's concern.
 - Use LangChain `with_structured_output(...)` for LLM responses.
 - Keep `temperature=0` in `app/services/llm.py` unless there is a specific reason to change it.
-- All agents share one model via `get_chat_model()`. Differentiate agents with prompts and schemas, not per-agent models, unless asked.
+- Select the model with `get_chat_model(review_depth)`. Specialists share the selected model within a request and differ by prompt and schema.
 - Log whether the LLM path or rule-based path ran. Use module loggers; do not log secrets, raw API keys, or full image payloads.
 - Preserve the validate-then-review order. Specialist agents must not run on unvalidated input.
 - Preserve graceful fallback: LLM failure should degrade to rules, not crash the whole review.
@@ -187,7 +189,7 @@ Without the LLM path, agents use rule-based checks and image parsing uses local 
 
 ## Testing
 
-`tests/` exists but is empty. There is no automated test suite yet.
+Run the automated suite with `USE_LLM_REIVEWS=false uv run python -m unittest discover -s tests`.
 
 When changing behavior:
 
@@ -195,7 +197,7 @@ When changing behavior:
 2. Prefer tests that do not require `OPENAI_API_KEY`: validators, scoring, request validation, rule-based agents, orchestrator depth selection, and 422 rejection of non-architecture input.
 3. Mock LLM calls. Do not make live OpenAI requests in tests.
 4. Cover both success and rejection paths for review endpoints.
-5. Until a test runner is added, verify with:
+5. To smoke-test the running app, use:
    - `uv run python -c "from app.main import app"`
    - `uv run uvicorn app.main:app --reload`
    - curl or `/docs` against the affected endpoint
