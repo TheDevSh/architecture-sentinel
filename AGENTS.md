@@ -37,10 +37,11 @@ There is currently no database, auth layer, pytest/ruff/mypy setup, or CI config
 UI (/) or API client
   -> FastAPI routes
   -> review_prep.prepare_or_reject()
-       1. parse image if diagram_image_base64 is present
-       2. always run rule-based diagram validator
-       3. optionally run LLM diagram validator
-       4. reject invalid input with HTTP 422
+       1. restrict pasted diagram_text to a supported format
+       2. parse image if diagram_image_base64 is present
+       3. always run rule-based diagram validator
+       4. optionally run LLM diagram validator
+       5. reject invalid input with HTTP 422
   -> specialist agent(s) or LangGraph orchestrator
   -> JSON review response
 ```
@@ -49,10 +50,11 @@ UI (/) or API client
 
 1. `POST /api/v1/reviews/{design|cost|security|full}` accepts `DesignReviewRequest`.
 2. Input must include `diagram_text` and/or `diagram_image_base64`.
-3. If an image is present, `app/services/image_parser.py` extracts text. Pasted text and image text are combined when both are sent.
-4. `DiagramValidationPipeline` always runs `RuleBasedDiagramValidator`. The optional LLM validator runs only when rules pass and `use_llm_validator` or `USE_LLM_VALIDATOR` is true.
-5. Invalid diagrams return HTTP `422` and specialist agents are not called.
-6. Single-concern routes call one agent. `/full` goes through `ReviewOrchestrator`.
+3. Pasted `diagram_text` must be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation. Image-only uploads skip this format gate.
+4. If an image is present, `app/services/image_parser.py` extracts text. Pasted text and image text are combined when both are sent.
+5. `DiagramValidationPipeline` always runs `RuleBasedDiagramValidator`. The optional LLM validator runs only when rules pass and `use_llm_validator` or `USE_LLM_VALIDATOR` is true.
+6. Invalid diagrams return HTTP `422` and specialist agents are not called.
+7. Single-concern routes call one agent. `/full` goes through `ReviewOrchestrator`.
 
 ### Full-review orchestration
 
@@ -109,6 +111,7 @@ app/
     review_prep.py        validate-or-422 gate
   validators/
     pipeline.py
+    formats.py
     rule_based.py
     llm_validator.py
 frontend/                 demo UI

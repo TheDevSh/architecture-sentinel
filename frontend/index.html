@@ -17,8 +17,8 @@
       <header class="brand">
         <p class="brand-mark">Arch Sentinel</p>
         <p class="brand-sub">
-          Upload a diagram or paste architecture text, choose a review, and run
-          the multi-agent analysis.
+          Upload a diagram image or paste Mermaid, PlantUML, Graphviz, or
+          arrow-notation architecture text, then run the multi-agent analysis.
         </p>
       </header>
 
@@ -30,8 +30,14 @@
               id="diagram-text"
               name="diagram_text"
               rows="8"
-              placeholder="Client -> API Gateway -> Order Service -> PostgreSQL"
+              placeholder="flowchart LR&#10;  Client --> APIGateway[API Gateway]&#10;  APIGateway --> OrderService[Order Service]&#10;  OrderService --> PostgreSQL"
             ></textarea>
+            <p class="hint">
+              Accepted text formats: Mermaid flowchart/C4, PlantUML, Graphviz
+              DOT, or arrow notation such as
+              <code>Client -&gt; API Gateway -&gt; Order Service</code>.
+              Image-only uploads are still allowed.
+            </p>
           </label>
 
           <label class="field">

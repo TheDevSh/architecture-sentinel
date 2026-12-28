@@ -152,6 +152,9 @@ function renderFullResult(data) {
   const validation = data.validation
     ? `<span class="chip">validation score ${escapeHtml(data.validation.score)}</span>`
     : "";
+  const detectedFormat = data.validation?.detected_format
+    ? `<span class="chip">${escapeHtml(data.validation.detected_format)}</span>`
+    : "";
   const imageParsed = data.image_parsed
     ? `<span class="chip">image parsed</span>`
     : "";
@@ -160,7 +163,7 @@ function renderFullResult(data) {
     <div class="score-block">
       <div class="score">${escapeHtml(data.overall_score)}</div>
       <div>
-        <div class="meta">${agents.join("")}${validation}${imageParsed}</div>
+        <div class="meta">${agents.join("")}${validation}${detectedFormat}${imageParsed}</div>
         <p class="summary">${escapeHtml(data.summary || "")}</p>
       </div>
     </div>
