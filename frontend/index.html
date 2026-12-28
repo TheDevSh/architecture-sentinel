@@ -79,13 +79,13 @@
               <select id="review-depth" name="review_depth" aria-describedby="review-depth-help">
                 <option value="basic">Basic — fast</option>
                 <option value="standard" selected>Standard — balanced</option>
-                <option value="deep">Deep — more capable</option>
+                <option value="deep">Deep — Claude Opus</option>
               </select>
             </label>
           </div>
           <p id="review-depth-help" class="hint">
-            Depth selects the model when LLM reviews are enabled. For full reviews,
-            Basic runs two specialists; Standard and Deep run all five.
+            When configured, Basic and Standard use OpenAI, and Deep uses Claude Opus.
+            For full reviews, Basic runs two specialists; Standard and Deep run all five.
           </p>
 
           <label class="check">

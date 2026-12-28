@@ -27,7 +27,7 @@ flowchart LR
     Prep[review_prep.prepare_or_reject]
     Agents[Specialist agents]
     Graph[LangGraph orchestrator]
-    LLM[OpenAI via LangChain]
+    LLM[OpenAI or Anthropic via LangChain]
     OCR[Local OCR]
 
     User --> UI
@@ -154,10 +154,11 @@ Images arrive as base64 JSON. A `data:image/...;base64,` prefix is accepted.
 
 | Condition | Parser |
 |---|---|
-| `llm_enabled()` is true | Vision LLM first; OCR if the vision call fails |
-| `llm_enabled()` is false | Local OCR via `rapidocr-onnxruntime` and Pillow |
+| `llm_enabled(review_depth)` is true | Vision LLM first; OCR if the vision call fails |
+| `llm_enabled(review_depth)` is false | Local OCR via `rapidocr-onnxruntime` and Pillow |
 
-`llm_enabled()` is true only when `USE_LLM_REIVEWS` is truthy **and** `OPENAI_API_KEY` is set.
+`llm_enabled(review_depth)` requires `USE_LLM_REIVEWS` and the selected provider's
+key: `OPENAI_API_KEY` for Basic and Standard, `ANTHROPIC_API_KEY` for Deep.
 
 ### After validation
 
@@ -214,7 +215,7 @@ flowchart TD
 | `standard` | `design`, `security`, `cost`, `availability`, `resiliency` |
 | `deep` | Same five agents as `standard` today |
 
-Deep uses a more capable model by default without adding more specialists.
+Deep uses Claude Opus by default without adding more specialists.
 
 Selected agents run in parallel through LangGraph `Send`. Per-agent results merge with an annotated dict reducer. The aggregator then:
 
@@ -247,12 +248,13 @@ flowchart TD
 When the LLM path is enabled, each agent builds:
 
 ```text
-ChatPromptTemplate | ChatOpenAI.with_structured_output(...)
+ChatPromptTemplate | chat_model.with_structured_output(...)
 ```
 
-All agents in a request share its model from `get_chat_model(review_depth)` with
-`temperature=0`. Vision extraction and optional semantic validation use the same
-model tier. Specialization comes from prompts and output schemas.
+All agents in a request share its model from `get_chat_model(review_depth)`.
+OpenAI uses `temperature=0`; Claude uses default sampling and native JSON
+structured outputs. Vision extraction and optional semantic validation use the
+same model tier. Specialization comes from prompts and output schemas.
 
 | Agent | Concern | Rule-based fallback looks for |
 |---|---|---|
@@ -318,14 +320,19 @@ Client -> API Gateway -> Order Service -> PostgreSQL
 
 | Variable | Default | Role |
 |---|---|---|
-| `OPENAI_API_KEY` | unset | Required for any LLM path |
+| `OPENAI_API_KEY` | unset | Required for Basic and Standard LLM calls |
+| `ANTHROPIC_API_KEY` | unset | Required for Deep LLM calls |
 | `OPENAI_MODEL_BASIC` | `gpt-4o-mini` | Model for Basic reviews |
 | `OPENAI_MODEL_STANDARD` | `gpt-4o` | Model for Standard reviews; falls back to `OPENAI_MODEL` if set |
-| `OPENAI_MODEL_DEEP` | `gpt-4.1` | Model for Deep reviews |
+| `ANTHROPIC_MODEL_DEEP` | `claude-opus-5-6` | Model for Deep reviews |
 | `USE_LLM_REIVEWS` | `false` | Master switch for LLM reviews, vision parsing, and the LLM validator |
 | `USE_LLM_VALIDATOR` | `false` | Default for the optional semantic diagram validator |
 
+Startup requires both keys to be nonblank, even if LLM reviews are disabled.
+It checks presence without calling either provider.
+
 Without the LLM path, agents use rule-based checks and image parsing uses local OCR.
+Deep never falls back to OpenAI.
 
 ## Produced outputs
 
@@ -437,7 +444,7 @@ app/config.py                 .env loading and LLM flags
 app/api/routes/reivew_apis.py Review endpoints
 app/services/review_prep.py   Validate-or-422 gate
 app/services/image_parser.py  Vision LLM or OCR
-app/services/llm.py           Shared ChatOpenAI factory
+app/services/llm.py           Shared model routing and structured calls
 app/validators/pipeline.py    Image parse + rule validator + optional LLM validator
 app/validators/rule_based.py  Deterministic architecture checks
 app/validators/llm_validator.py Optional semantic diagram check

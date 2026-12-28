@@ -67,26 +67,34 @@ flowchart LR
 - LangGraph - Orchestrates parallel agents + aggregation results from each agent.
 - LangChain - Powers LLM reasoning inside each specialist agent
 
-## LLM setup (optional)
-Set `OPENAI_API_KEY` and `USE_LLM_REIVEWS=true` (note the spelling) to enable
-OpenAI. Otherwise, reviews use rule-based checks and images use local OCR.
+## Provider setup
+Set both `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` in `.env` or in the process
+environment. The app refuses to start if either key is missing or blank, even
+when LLM reviews are disabled. Startup checks that the keys are present
+without calling either provider.
 
 ```bash
 cp .env.example .env
-# Set OPENAI_API_KEY and USE_LLM_REIVEWS=true in .env
+# Fill in OPENAI_API_KEY and ANTHROPIC_API_KEY in .env.
+# To enable LLM reviews, set USE_LLM_REIVEWS=true (note the spelling).
 ```
 
 The UI's Review depth selector and the API's `review_depth` field choose the
 model for specialist reviews, image extraction, and the optional LLM validator:
 
-- **Basic:** `gpt-4o-mini`, the fast option.
-- **Standard** (default): `gpt-4o`, the balanced option.
-- **Deep:** `gpt-4.1`, the more capable option.
+- **Basic:** OpenAI `gpt-4o-mini`.
+- **Standard** (default): OpenAI `gpt-4o`.
+- **Deep:** Anthropic Claude Opus 5.6 (`claude-opus-5-6`).
 
 Override the tiers with `OPENAI_MODEL_BASIC`, `OPENAI_MODEL_STANDARD`, and
-`OPENAI_MODEL_DEEP`. A legacy `OPENAI_MODEL` setting applies only to Standard
-when `OPENAI_MODEL_STANDARD` is unset. Use models that support image input and
-structured outputs if you use both text and image reviews.
+`ANTHROPIC_MODEL_DEEP`. The old `OPENAI_MODEL_DEEP` setting is no longer used.
+A legacy `OPENAI_MODEL` setting applies only to Standard when
+`OPENAI_MODEL_STANDARD` is unset. Choose models that support structured outputs
+and, for image reviews, vision.
+
+If LLM mode is off or the selected provider fails during a review,
+reviews fall back to rules, images fall back to local OCR, and the optional LLM
+validator is skipped as needed. Deep never sends requests to OpenAI.
 
 On `/full`, Basic runs design and security; Standard and Deep run all five
 specialists. Single-concern reviews always run one specialist at the selected depth.
