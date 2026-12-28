@@ -12,7 +12,7 @@ Reasons it fits this project:
 
 - **Prompt + model composition** — each agent builds a small chain like `prompt | model.with_structured_output(...)`.
 - **Structured outputs** — findings are forced into Pydantic schemas (`DesignFinding`, per-agent LLM output models), which is better than free-form text for merging and scoring.
-- **Provider flexibility** — today we use OpenAI via `langchain-openai`; swapping providers later does not require rewriting agent business logic.
+- **Provider flexibility** — Basic and Standard use OpenAI; Deep uses Anthropic. The same specialist logic serves both providers.
 - **Clear separation** — LangChain = “how one agent talks to an LLM”; LangGraph = “how many agents collaborate”.
 
 What LangChain is *not* doing here: routing, parallel fan-out, or result aggregation. That is LangGraph’s job.
@@ -112,7 +112,7 @@ Limit: structured output prevents *format* hallucinations more than *content* ha
 
 #### 3. Low temperature (`temperature=0`)
 
-Configured in `app/services/llm.py`.
+Configured for OpenAI in `app/services/llm.py`. Current Claude Opus models reject non-default sampling parameters, so Deep uses Claude's defaults.
 
 Why this helps: lower temperature reduces creative / random phrasing and makes repeated runs more consistent for the same diagram.
 
@@ -246,7 +246,7 @@ This does not stop hallucinations in one run, but prevents prompt edits from mak
 ```text
 Prevent bad inputs     → validation gate
 Constrain output shape → structured schemas
-Reduce creativity      → temperature 0 + narrow prompts
+Reduce creativity      → narrow prompts + temperature 0 on OpenAI
 Prefer grounded claims → prompt rules (+ future evidence/filter)
 Fail closed / explainably → rule-based fallback
 Don’t re-hallucinate   → mechanical aggregation
@@ -336,7 +336,7 @@ It selects the model for any LLM calls and changes specialist coverage for full 
 
 - `basic` → `gpt-4o-mini` by default; design + security on `/full`.
 - `standard` → `gpt-4o` by default; all specialists on `/full`.
-- `deep` → `gpt-4.1` by default; the same specialists as Standard, with a more capable model.
+- `deep` → Claude Opus 5.6 (`claude-opus-5-6`) by default; the same specialists as Standard.
 
 Single-concern reviews use the selected model and keep their one specialist.
 
@@ -394,7 +394,8 @@ A: Different jobs. LangChain helps call LLMs with prompts/structured output. Lan
 **Q: How do you know an agent finding is real?**  
 A: Today: validation gate + structured schema + prompt constraints + rule fallback. Next: require evidence and filter unsupported claims.
 
-**Q: What happens if OpenAI is down?**  
+**Q: What happens if the selected LLM provider is down?**
+
 A: Image parsing falls back to OCR; agents fall back to rule-based reviews; optional LLM validator is skipped.
 
 **Q: Is this production-ready architecture review?**  

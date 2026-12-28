@@ -24,7 +24,7 @@ The project is also meant to teach agentic design:
 - **API / UI host:** FastAPI + Uvicorn
 - **Validation / schemas:** Pydantic v2
 - **Orchestration:** LangGraph (`StateGraph`, `Send` fan-out, annotated reducers)
-- **LLM calls:** LangChain + `langchain-openai` (`ChatOpenAI`, `with_structured_output`)
+- **LLM calls:** LangChain structured output via `langchain-openai` (Basic/Standard) and `langchain-anthropic` (Deep)
 - **Image parsing:** vision LLM when the LLM path is enabled; otherwise local OCR via `rapidocr-onnxruntime` + Pillow
 - **Config:** `python-dotenv` loaded from `.env` in `app/config.py`
 - **Frontend:** static HTML/CSS/JS in `frontend/`, served by FastAPI at `/` and `/static`
@@ -77,7 +77,7 @@ agent.review(DesignReviewRequest) -> DesignReviewResponse
 
 Each agent:
 
-1. Builds `prompt | chat_model.with_structured_output(...)` when `llm_enabled()` is true
+1. Builds `prompt | chat_model.with_structured_output(...)` when `llm_enabled(review_depth)` is true
 2. Tries the LLM path
 3. Falls back to keyword/heuristic review if the LLM is unavailable or throws
 
@@ -106,7 +106,7 @@ app/
   prompts/                ChatPromptTemplate definitions
   models/                 request/response and LLM output schemas
   services/
-    llm.py                shared ChatOpenAI factory
+    llm.py                shared model routing and structured calls
     image_parser.py       vision LLM or OCR
     review_prep.py        validate-or-422 gate
   validators/
@@ -144,20 +144,23 @@ Useful endpoints:
 
 ## Configuration
 
-Copy `.env.example` to `.env` for local LLM use. Never commit `.env`.
+Copy `.env.example` to `.env` for local use. Never commit `.env`.
+Startup requires both provider keys to be nonblank, even in rule-only mode.
+It checks presence without calling the providers.
 
 | Variable | Default | Role |
 |---|---|---|
-| `OPENAI_API_KEY` | unset | Required for any LLM path |
+| `OPENAI_API_KEY` | unset | Required for Basic and Standard LLM calls |
+| `ANTHROPIC_API_KEY` | unset | Required for Deep LLM calls |
 | `OPENAI_MODEL_BASIC` | `gpt-4o-mini` | Model for Basic reviews |
 | `OPENAI_MODEL_STANDARD` | `gpt-4o` | Model for Standard reviews; falls back to `OPENAI_MODEL` if set |
-| `OPENAI_MODEL_DEEP` | `gpt-4.1` | Model for Deep reviews |
+| `ANTHROPIC_MODEL_DEEP` | `claude-opus-5-6` | Model for Deep reviews |
 | `USE_LLM_REIVEWS` | `false` | Master switch for LLM reviews, vision parsing, and the LLM validator. Existing spelling is `REIVEWS`. |
 | `USE_LLM_VALIDATOR` | `false` | Default for the optional semantic diagram validator |
 
-`llm_enabled()` is true only when `USE_LLM_REIVEWS` is truthy **and** `OPENAI_API_KEY` is set. An API key alone does not enable LLM reviews.
+`llm_enabled(review_depth)` is true only when `USE_LLM_REIVEWS` is truthy **and** the key for that depth is set. An API key alone does not enable LLM reviews.
 
-Without the LLM path, agents use rule-based checks and image parsing uses local OCR.
+Without the LLM path, agents use rule-based checks and image parsing uses local OCR. Deep does not fall back to OpenAI.
 
 ## Code Conventions
 
@@ -167,7 +170,7 @@ Without the LLM path, agents use rule-based checks and image parsing uses local 
 - Keep prompts in `app/prompts/` and LLM output schemas in `app/models/`.
 - Keep specialist prompts grounded: analyze only the provided diagram/context, do not invent findings for areas that look fine, and stay inside that agent's concern.
 - Use LangChain `with_structured_output(...)` for LLM responses.
-- Keep `temperature=0` in `app/services/llm.py` unless there is a specific reason to change it.
+- Keep `temperature=0` for OpenAI. Leave Claude sampling parameters unset because current Opus models reject non-default values.
 - Select the model with `get_chat_model(review_depth)`. Specialists share the selected model within a request and differ by prompt and schema.
 - Log whether the LLM path or rule-based path ran. Use module loggers; do not log secrets, raw API keys, or full image payloads.
 - Preserve the validate-then-review order. Specialist agents must not run on unvalidated input.
@@ -182,7 +185,7 @@ Without the LLM path, agents use rule-based checks and image parsing uses local 
 - The API currently has no authentication. Treat this as a local demo service.
 - Reject non-architecture input before calling specialist LLMs.
 - Do not send diagram images or review text to an LLM unless the LLM path is enabled.
-- Keep hallucination controls intact: validation gate, structured schemas, grounded prompts, temperature 0, rule fallback, and mechanical aggregation.
+- Keep hallucination controls intact: validation gate, structured schemas, grounded prompts, rule fallback, and mechanical aggregation.
 - Do not weaken the rule-based validator just to make a sample request pass.
 - Image uploads arrive as base64 JSON. Validate decode failures and keep OCR/LLM extraction from inventing architecture that is not in the image.
 - Ask before adding new third-party dependencies to `pyproject.toml`.
@@ -194,8 +197,8 @@ Run the automated suite with `USE_LLM_REIVEWS=false uv run python -m unittest di
 When changing behavior:
 
 1. Add focused tests under `tests/` for the changed unit or API path.
-2. Prefer tests that do not require `OPENAI_API_KEY`: validators, scoring, request validation, rule-based agents, orchestrator depth selection, and 422 rejection of non-architecture input.
-3. Mock LLM calls. Do not make live OpenAI requests in tests.
+2. Prefer tests that do not require provider credentials: validators, scoring, request validation, rule-based agents, orchestrator depth selection, and 422 rejection of non-architecture input.
+3. Mock LLM calls. Do not make live provider requests in tests.
 4. Cover both success and rejection paths for review endpoints.
 5. To smoke-test the running app, use:
    - `uv run python -c "from app.main import app"`

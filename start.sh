@@ -29,6 +29,15 @@ elif [[ -n $APP_LISTENERS ]]; then
 fi
 
 command -v uv >/dev/null 2>&1 || app_error "Install uv before starting Arch Sentinel."
+uv run python - <<'PY'
+from app.config import validate_provider_keys
+
+try:
+    validate_provider_keys()
+except RuntimeError as exc:
+    raise SystemExit(str(exc)) from None
+PY
+
 log_dir="$APP_ROOT/.cache/arch-sentinel"
 mkdir -p -- "$log_dir"
 log_file="$log_dir/uvicorn-$APP_PORT.log"
