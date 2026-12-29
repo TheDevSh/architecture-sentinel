@@ -5,13 +5,29 @@ Multi-Agent Architecture Review
 
 Arch Sentinel helps developers get a first-pass review of a system design. It accepts pasted diagram text, an image, or both, and validates the input before running specialist reviews for design, security, cost, availability, and resiliency. Each review returns a score, findings, and recommendations.
 
-The project also demonstrates multi-agent design: LangChain handles individual model calls, LangGraph runs specialists in parallel for a full review, and rule-based fallbacks let the app run without an LLM. The results are a starting point for human review.
+The results are a starting point for human review.
+
+## What this project showcases
+
+- **Multi-agent orchestration:** LangGraph runs specialist reviews in parallel and combines findings, recommendations, and scores without a second LLM pass.
+- **LLM integration:** LangChain and Pydantic produce structured findings. Basic and Standard use OpenAI, while Deep uses Claude Opus.
+- **Validation and fallbacks:** The app checks diagram formats and runs rule-based validation before specialist review. It can extract image text with local RapidOCR and fall back to rule-based reviews when a provider call fails.
+- **Backend engineering:** FastAPI serves the API and UI, startup checks enforce required configuration, and offline tests cover validation, provider routing, and failure handling.
+
+### Repository skills
+
+These coding-agent skills help maintain and run the project. They’re separate from the specialist agents that review diagrams.
+
+- [`/review-changed-files`](.agents/skills/review-changed-files/SKILL.md) — review local edits or branch diffs.
+- [`/review-workflow`](.agents/skills/review-workflow/SKILL.md) — compare the documented workflow with the implementation.
+- [`/update-workflow-doc`](.agents/skills/update-workflow-doc/SKILL.md) — update workflow documentation when it drifts from the code.
+- [`/start-app`](.agents/skills/start-app/SKILL.md) and [`/stop-app`](.agents/skills/stop-app/SKILL.md) — start and stop the local server and verify its status.
 
 ## Repo Structure
 
 ```text
 arch-sentinel/
-├── .agents/skills/             repository review and documentation skills
+├── .agents/skills/             repository review, docs, and local server skills
 ├── .cursor/rules/              project-specific editor guidance
 ├── app/
 │   ├── agents/                 specialist agents, scoring, LangGraph orchestrator
@@ -26,7 +42,7 @@ arch-sentinel/
 ├── frontend/                   demo UI (index.html, app.js, styles.css)
 ├── images/                     UI screenshots and screencast
 ├── scripts/                    shared process checks for the local server scripts
-├── tests/                      format-gate tests
+├── tests/                      validation, provider routing, and startup tests
 ├── .env.example               example environment settings
 ├── .gitignore
 ├── .python-version
