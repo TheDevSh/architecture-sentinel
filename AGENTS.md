@@ -115,7 +115,8 @@ app/
     rule_based.py
     llm_validator.py
 frontend/                 demo UI
-tests/                    unittest tests for diagram formats and model routing
+tests/                    unittest tests for diagram formats, model routing, and evals
+evals/                    labelled datasets and scoring for the gate and specialists
 examples/                 empty placeholder
 docs/                     empty placeholder
 ```
@@ -128,6 +129,7 @@ Keep this layout. Put new agents in `app/agents/`, prompts in `app/prompts/`, sc
 - **Run app locally:** `uv run uvicorn app.main:app --reload`
 - **UI:** `http://localhost:8000`
 - **OpenAPI docs:** `http://localhost:8000/docs`
+- **Run evals (offline, rules only):** `uv run python -m evals`
 - **Import check:** `uv run python -c "from app.main import app"`
 
 Useful endpoints:
@@ -205,6 +207,8 @@ When changing behavior:
    - `uv run uvicorn app.main:app --reload`
    - curl or `/docs` against the affected endpoint
    - the UI at `/` if the change affects request/response rendering
+
+Run `uv run python -m evals` before and after changing validators, rules, or prompts. Do not edit labels just to raise a score. `--live`, `--judge`, and `--judge-report` make paid provider calls, so ask before using them.
 
 Ask before adding `pytest` or other test tools to `pyproject.toml`.
 

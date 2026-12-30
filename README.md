@@ -1,4 +1,5 @@
 # Architecture Sentinel
+
 Multi-Agent Architecture Review
 
 ## Objective
@@ -57,6 +58,7 @@ arch-sentinel/
 ```
 
 ## Flow
+
 ```mermaid
 flowchart LR
     API[FastAPI endpoint] --> ORCH[Orchestrator graph]
@@ -78,12 +80,13 @@ flowchart LR
 - Edges — define order: fan-out to agents in parallel, then fan-in to an aggregator.
 - Aggregator — merges findings, computes an overall score, builds the final summary.
 
-
 ## Key Libraries Used
+
 - LangGraph - Orchestrates parallel agents + aggregation results from each agent.
 - LangChain - Powers LLM reasoning inside each specialist agent
 
 ## Provider setup
+
 Set both `OPENAI_API_KEY` and `ANTHROPIC_API_KEY` in `.env` or in the process
 environment. The app refuses to start if either key is missing or blank, even
 when LLM reviews are disabled. Startup checks that the keys are present
@@ -125,6 +128,37 @@ Before specialist agents run, every review request goes through:
 4. **LLM validator** (optional) — when LLM mode is enabled, set `use_llm_validator: true` on the request or `USE_LLM_VALIDATOR=true` in `.env`. If the model is unavailable, the rule-based result still applies.
 
 Invalid diagrams return HTTP `422` and specialist LLMs are not called.
+
+## Evaluations
+
+`evals/` scores the validation gate and the specialists against labelled diagrams.
+
+```bash
+uv run python -m evals                       # rules only: offline, free, ignores USE_LLM_REIVEWS
+uv run python -m evals --verbose             # also list findings that matched no label
+uv run python -m evals --live --depth deep   # real provider calls; costs money
+uv run python -m evals --live --judge        # also check each finding against the input; costs more
+uv run python -m evals --judge-report report.json   # judge a saved run; only judge calls cost money
+```
+
+- **Validation accuracy:** diagrams correctly accepted or rejected.
+- **Recall:** labelled issues that the specialist reported.
+- **False alarms:** issues reported even though the diagram or context addresses them.
+- **Unlabelled:** findings that no label covers. These need human judgment.
+
+With `--judge`, a model from the other provider labels every finding: Claude judges
+Basic and Standard, and the OpenAI Standard model judges Deep. Verdicts are
+*grounded*, *omission* (the input is silent), *unsupported* (an invented fact), or
+*contradicted*. The ungrounded rate counts the last two. The judge can be wrong, so
+read its reasons before acting on the rate. `--judge-report` leaves the saved file
+unchanged; add `--output` to keep the verdicts.
+
+`--output report.json` saves a run for comparison. `--min-accuracy`, `--min-recall`,
+`--max-false-alarms`, and `--max-ungrounded` (0 to 1) make the command exit with status 1 when missed.
+A live run also fails if any call fell back to rules or skipped the LLM validator, or if a judge call failed.
+
+Cases live in `evals/datasets/`. Findings are matched to labels by the regexes in
+`evals/topics.py`, so check a surprising live miss for unusual wording first.
 
 ## Project Run
 

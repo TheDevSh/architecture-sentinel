@@ -1,0 +1,18 @@
+[
+  {"id": "arrow-basic", "should_accept": true, "diagram_text": "Client -> API Gateway -> Order Service -> PostgreSQL"},
+  {"id": "mermaid-flowchart", "should_accept": true, "diagram_text": "flowchart LR\n  Client --> GW[API Gateway]\n  GW --> Orders[Order Service]\n  Orders --> DB[(PostgreSQL)]"},
+  {"id": "mermaid-fenced", "should_accept": true, "diagram_text": "```mermaid\ngraph TD\n  Web[Frontend] --> API[Backend API]\n  API --> Cache[(Redis)]\n```"},
+  {"id": "mermaid-c4", "should_accept": true, "diagram_text": "C4Container\n  Container(web, \"Web Frontend\")\n  ContainerDb(db, \"Orders Database\")\n  Rel(web, db, \"reads\")"},
+  {"id": "plantuml-component", "should_accept": true, "diagram_text": "@startuml\n[Web Client] --> [API Gateway]\n[API Gateway] --> [Billing Service]\ndatabase Ledger\n[Billing Service] --> Ledger\n@enduml"},
+  {"id": "graphviz-dot", "should_accept": true, "diagram_text": "digraph G {\n  client -> gateway;\n  gateway -> service;\n  service -> database;\n}"},
+  {"id": "arrow-uncommon-components", "should_accept": true, "diagram_text": "Browser -> Nginx -> Django -> Elasticsearch\nDjango -> Snowflake"},
+  {"id": "python-code", "should_accept": false, "diagram_text": "def hello():\n    print(\"world\")"},
+  {"id": "typed-python-code", "should_accept": false, "diagram_text": "import db\n\ndef get_client(api: str) -> Client:\n    return db.connect(api)"},
+  {"id": "typescript-arrow-functions", "should_accept": false, "diagram_text": "const client = createClient(apiUrl);\nexport const handler = async (event) => { return client.send(event.message); };"},
+  {"id": "prose", "should_accept": false, "diagram_text": "Our API service stores orders in a database and we would like it to be faster."},
+  {"id": "mermaid-sequence", "should_accept": false, "diagram_text": "sequenceDiagram\n  Client->>API: GET /orders\n  API->>Database: SELECT"},
+  {"id": "plantuml-class", "should_accept": false, "diagram_text": "@startuml\nclass OrderService\nclass Database\nOrderService --> Database\n@enduml"},
+  {"id": "mermaid-non-architecture", "should_accept": false, "diagram_text": "flowchart TD\n  Wake[Wake up] --> Coffee[Make coffee]\n  Coffee --> Walk[Walk the dog]"},
+  {"id": "recipe-with-arrows", "should_accept": false, "diagram_text": "Mix flour -> add eggs -> bake for 30 minutes -> cool and serve"},
+  {"id": "approval-process", "should_accept": false, "diagram_text": "flowchart LR\n  A[Customer calls service desk] --> B[Agent writes message]\n  B --> C[Regional manager signs form]"}
+]
