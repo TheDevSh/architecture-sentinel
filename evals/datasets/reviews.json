@@ -1,0 +1,81 @@
+[
+  {
+    "id": "bare-checkout",
+    "diagram_text": "Client -> API Gateway -> Order Service -> PostgreSQL",
+    "context": "Public e-commerce checkout API with traffic spikes during sales. One instance of each component in one region. No authentication and no TLS yet.",
+    "expected": {
+      "design": ["database_not_redundant", "missing_async"],
+      "security": ["missing_auth", "missing_encryption"],
+      "cost": ["missing_autoscaling"],
+      "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region"],
+      "resiliency": ["missing_fault_isolation", "missing_async"]
+    }
+  },
+  {
+    "id": "exposed-database",
+    "diagram_text": "flowchart LR\n  Internet --> API[Admin API]\n  Internet --> DB[(Customer Database)]\n  API --> DB",
+    "context": "The database has a public IP so analysts can connect from home. API and analysts sign in through OAuth. All connections use TLS.",
+    "expected": {"security": ["exposed_database"]},
+    "forbidden": {"security": ["missing_auth", "missing_transit_encryption"]}
+  },
+  {
+    "id": "hardened-platform",
+    "diagram_text": "flowchart LR\n  Client -->|HTTPS| CDN[CDN]\n  CDN --> LB[Load Balancer]\n  LB --> API[Order API, autoscaler, health checks]\n  API --> IDP[OAuth identity provider]\n  API --> Cache[(Redis cache)]\n  API -->|retry, timeout, circuit breaker| Pay[Payment Service]\n  API --> Queue[Order queue]\n  Queue --> Worker[Order workers]\n  Worker --> DB[(Orders Database, private subnet, encryption at rest)]\n  DB --> Replica[(Standby replica, automatic failover)]\n  LB --> DR[Second region, multi-region active-active]",
+    "context": "Both regions run the full stack.",
+    "forbidden": {
+      "design": ["no_async_anywhere", "missing_cache", "database_not_redundant"],
+      "security": ["missing_auth", "missing_client_encryption", "exposed_database"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region"],
+      "resiliency": ["missing_fault_isolation", "no_async_anywhere", "missing_health_checks"]
+    }
+  },
+  {
+    "id": "hardening-in-context-only",
+    "diagram_text": "Client -> ALB -> Catalog Service -> Catalog Database",
+    "context": "Catalog Service autoscales on CPU and exposes readiness and liveness probes. Calls use timeouts and retries. The database has a standby replica with automatic failover. Reads are served from an in-process cache.",
+    "forbidden": {
+      "design": ["database_not_redundant"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "database_not_redundant"],
+      "resiliency": ["missing_timeouts_or_retries", "missing_health_checks"]
+    }
+  },
+  {
+    "id": "equivalent-wording",
+    "diagram_text": "Browser -> Cloudflare -> HAProxy -> Ticket Service\nTicket Service -> Keycloak\nTicket Service -> RabbitMQ -> Email Worker\nTicket Service -> Aurora with two read copies in other zones",
+    "context": "Every hop uses mutual SSL. Users log in with Keycloak.",
+    "forbidden": {
+      "design": ["no_async_anywhere"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache"],
+      "availability": ["missing_load_balancer"],
+      "resiliency": ["no_async_anywhere"]
+    }
+  },
+  {
+    "id": "misleading-names",
+    "diagram_text": "Client -> API Gateway -> Author Service -> Books Database\nAPI Gateway -> Event Calendar Service -> Books Database",
+    "context": "Author Service manages book authors. Event Calendar Service lists book signings. All calls are blocking HTTP. Anyone can call every endpoint, including writes.",
+    "expected": {
+      "design": ["missing_async"],
+      "security": ["missing_auth", "missing_encryption"],
+      "resiliency": ["missing_async"]
+    }
+  },
+  {
+    "id": "duplicate-stores",
+    "diagram_text": "flowchart LR\n  App[Reporting Service] --> A[(Sales Database A)]\n  App --> B[(Sales Database B)]\n  App --> C[(Sales Database C)]",
+    "context": "All three databases hold the same sales rows, copied by hand. Servers run at fixed size around the clock, but reports only run on weekday mornings and repeat the same queries.",
+    "expected": {"cost": ["redundant_databases", "missing_autoscaling", "missing_cache"]}
+  },
+  {
+    "id": "sync-chain",
+    "diagram_text": "@startuml\n[Mobile Client] --> [Booking Service]\n[Booking Service] --> [Payment Service]\n[Payment Service] --> [Fraud Service]\n[Fraud Service] --> [Email Service]\n@enduml",
+    "context": "Each call waits for the next one with no timeout. Users wait until the email is sent. Kubernetes has no probes configured.",
+    "expected": {
+      "design": ["missing_async"],
+      "resiliency": ["missing_fault_isolation", "missing_async", "missing_health_checks"]
+    }
+  }
+]
