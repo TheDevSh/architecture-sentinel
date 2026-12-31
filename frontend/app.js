@@ -35,6 +35,7 @@ const SEVERITY_MEANINGS = {
   LOW: "A minor weakness or small saving, or something that may only be missing from the diagram.",
 };
 const SEVERITIES = Object.keys(SEVERITY_MEANINGS);
+const SCORE_LIMITS = { CRITICAL: 50, HIGH: 75 };
 const CHECK_RESULTS = {
   issue_found: "Issue found",
   no_issue: "No issue found",
@@ -266,7 +267,7 @@ function renderSeverityGuide() {
   return renderGuide(
     "What the severity levels mean",
     SEVERITIES.map((name) => [name, capitalize(name), SEVERITY_MEANINGS[name]]),
-    "Every finding lowers its reviewer's score by 12 points, whatever its level."
+    "Each reviewer starts at 100 and loses points for every finding: 10 for Critical, 7.5 for High, 5 for Medium, and 2.5 for Low. The overall score is their average. Any Critical finding limits the score to 50, and any High finding limits it to 75."
   );
 }
 
@@ -420,6 +421,14 @@ function renderReuse(overview) {
   return `<p class="reuse">${text} To ask AI again, tick “Fresh review only” and run the review.</p>`;
 }
 
+function renderScoreLimit(score, findings) {
+  const worst = SEVERITIES.find((severity) =>
+    findings.some((finding) => finding.severity === severity)
+  );
+  if (!(worst in SCORE_LIMITS) || score !== SCORE_LIMITS[worst]) return "";
+  return `<p class="model">Limited to ${SCORE_LIMITS[worst]} because of a ${capitalize(worst)} finding.</p>`;
+}
+
 function renderReview(data) {
   // Full reviews return overall_score; single-specialist reviews return score.
   const score = data.overall_score ?? data.score;
@@ -442,6 +451,7 @@ function renderReview(data) {
         <div>
           <h2>${title}</h2>
           ${renderTally(findings)}
+          ${renderScoreLimit(score, findings)}
           ${renderModel(data.overview)}
         </div>
       </div>

@@ -217,7 +217,7 @@ Selected agents run in parallel through LangGraph `Send`. Per-agent results merg
 
 1. Concatenates findings and sorts them by severity: `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`
 2. Deduplicates recommendations while preserving first-seen order
-3. Averages agent scores and rounds to an integer
+3. Averages agent scores and rounds to one decimal place
 4. Builds a mechanical summary from agent names and agent summaries
 
 Aggregation does not call an LLM to rewrite the final summary.
@@ -268,10 +268,12 @@ LLM prompts instruct each agent to stay inside its concern, analyze only the pro
 `app/agents/scoring.py` computes an agent score as:
 
 ```text
-max(100 - finding_count * 12, 0)
+max(100 - sum(points for each finding), 0)
 ```
 
-Severity does not change the numeric penalty. Severity is used when sorting aggregated findings.
+A Critical finding takes off 10 points, High 7.5, Medium 5, and Low 2.5. Severity is also used when sorting aggregated findings.
+
+Any Critical finding limits the score to 50, and any High finding limits it to 75. The same limits apply to the overall score.
 
 ## Supported inputs
 
@@ -342,7 +344,7 @@ Returned by `/design`, `/cost`, and `/security`.
 | Field | Type | Meaning |
 |---|---|---|
 | `agent` | string | `design-agent`, `cost-agent`, or `security-agent` |
-| `score` | integer | `100 - 12 * findings`, floored at 0 |
+| `score` | number | 100 minus the points for each finding, floored at 0 and limited by the worst finding |
 | `summary` | string | LLM or rule-based summary |
 | `findings` | `DesignFinding[]` | Issues found by that agent |
 | `recommendations` | string[] | One recommendation per finding |
@@ -355,7 +357,7 @@ Returned by `/full`.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `overall_score` | integer | Rounded average of agent scores |
+| `overall_score` | number | Average, to one decimal place and limited by the worst finding, of agent scores |
 | `summary` | string | Mechanical roll-up of agent summaries |
 | `findings` | `DesignFinding[]` | Merged findings, sorted by severity |
 | `recommendations` | string[] | Deduplicated recommendations |

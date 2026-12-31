@@ -84,7 +84,7 @@ Every response carries a `ReviewOverview` built in `app/agents/overview.py`: the
 
 All findings use `DesignFinding` with severity `LOW | MEDIUM | HIGH | CRITICAL`.
 
-Scoring lives in `app/agents/scoring.py`: start at 100, subtract 12 per finding, floor at 0. The overall score leaves out specialists whose score is `None`.
+Scoring lives in `app/agents/scoring.py`: start at 100, subtract points for each finding by severity (Critical 10, High 7.5, Medium 5, Low 2.5), floor at 0. Any Critical finding limits a score to 50 and any High to 75, for each specialist and for the overall score. The overall score leaves out specialists whose score is `None`.
 
 ## Project Structure
 

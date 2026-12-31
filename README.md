@@ -321,7 +321,7 @@ The page shows this guide above the findings. Each reviewer has its own detailed
 | Medium | Only part of the system is affected, or something else has to go wrong first. For cost, a clear saving |
 | Low | A minor weakness or small saving, or something that may only be missing from the diagram |
 
-Every finding lowers its reviewer's score by 12 points, whatever its level.
+Each reviewer starts at 100 and loses points for every finding: 10 for Critical, 7.5 for High, 5 for Medium, and 2.5 for Low. The overall score is the average of the reviewers that gave one. Any Critical finding limits the score to 50, and any High finding limits it to 75, so a high score cannot hide a serious problem.
 
 ### After a review
 

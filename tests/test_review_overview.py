@@ -114,7 +114,9 @@ class RuleOverviewTests(unittest.TestCase):
         scores = [r["score"] for r in full["agent_results"].values()]
         scored = [score for score in scores if score is not None]
         self.assertEqual(len(scored), 4)
-        self.assertEqual(full["overall_score"], round(sum(scored) / 4))
+        # The average leaves cost out. The High finding then limits it to 75.
+        self.assertGreater(sum(scored) / 4, 75)
+        self.assertEqual(full["overall_score"], 75)
         self.assertIn("Ran 4 specialists", " ".join(full["overview"]["approach"]))
         self.assertIn("Cost risks were not assessed", " ".join(full["overview"]["approach"]))
 

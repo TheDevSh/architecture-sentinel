@@ -8,7 +8,7 @@ from app.agents.cost_agent import CostAgent
 from app.agents.design_agent import DesignAgent
 from app.agents.overview import full_overview, preparation_steps
 from app.agents.resiliency_agent import ResiliencyAgent
-from app.agents.scoring import sort_findings
+from app.agents.scoring import limit_score, sort_findings
 from app.agents.security_agent import SecurityAgent
 from app.models.design_review import (
     ArchitectureReviewResponse,
@@ -79,7 +79,9 @@ def _aggregate_results(state: ReviewState) -> dict:
     )
 
     scores = [r.score for r in agent_results.values() if r.score is not None]
-    overall_score = round(sum(scores) / len(scores)) if scores else None
+    overall_score = (
+        limit_score(round(sum(scores) / len(scores), 1), merged_findings) if scores else None
+    )
 
     summaries = [f"{name}: {result.summary}" for name, result in agent_results.items()]
     summary = (

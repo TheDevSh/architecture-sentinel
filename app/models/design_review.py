@@ -115,7 +115,7 @@ class ReviewOptions(BaseModel):
 class DesignReviewResponse(BaseModel):
     agent: str = "design-agent"
     # None when the specialist could not assess the design.
-    score: int | None
+    score: float | None
     summary: str
     overview: ReviewOverview | None = None
     findings: List[DesignFinding]
@@ -124,7 +124,7 @@ class DesignReviewResponse(BaseModel):
 
 class ArchitectureReviewResponse(BaseModel):
     # None when no specialist could assess the design.
-    overall_score: int | None
+    overall_score: float | None
     summary: str
     overview: ReviewOverview | None = None
     findings: List[DesignFinding]
