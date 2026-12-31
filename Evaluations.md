@@ -109,11 +109,18 @@ Live runs send the eval diagrams and images to the provider. Reports are saved i
 | 2026-12-31 | Keyword rules (AI off) | 100% (34/34) | 46% (36/79) | 0% (0/166) |
 | 2026-12-31 | `gpt-6-luna`, Basic, first run | 100% (34/34) | 72% (26/36) | 14% (11/79) |
 | 2026-12-31 | `gpt-6-luna`, Basic, new security rules | 100% (34/34) | 87% (33/38) | 8% (7/89) |
+| 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Medium | 100% (34/34) | 76% (29/38) | 4% (4/89) |
+| 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Low | 100% (34/34) | 87% (33/38) | 9% (8/89) |
 
-The first two rows used the first 66 cases. The last one adds the three C4 images. Both
-AI rows use the same scorer, which was updated after the runs to recognize "no sign-in" and
-"labelled HTTP". Before that, the last row scored 76% (29/38) and 7% (6/89). These are
-single runs, so small differences can be chance.
+The first two rows used the first 66 cases. The later ones add the three C4 images. All AI
+rows use the current scorer, which was updated after some of the runs to recognize more
+wordings. As first scored, the second AI run had 76% (29/38) and 7% (6/89), and the third had
+76% (29/38) and 17% (15/89), because the scorer mistook missing authentication between
+services for missing sign-in. Each row is a single run, so differences this size can be chance.
+
+**Scores move between runs.** Between the last two runs, 14 of 35 designs moved by 20 points
+or more, usually because the model rated a similar problem Critical in one run and High in the
+other, and those levels limit the score to 50 and 75.
 
 The new security rules report plain HTTP unless a mesh or mutual TLS covers it, and stop
 reporting controls that the diagram does not mention. On the same cases, security
