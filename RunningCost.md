@@ -2,8 +2,9 @@
 
 What one full architecture review costs in AI calls, with and without an image.
 
-**These are estimates, using prices from December 31, 2026.** Only
-`gpt-6-luna` has been tested: one image review cost about $0.002, within its range. With AI off, the app makes no AI calls and costs nothing to run.
+**These are estimates, using prices from December 31, 2026.** Two models have been
+tested. With `gpt-6-luna`, one Basic image review cost about $0.002. With `gpt-6.1-terra`,
+35 Standard reviews and 34 architecture checks cost $1.86, or about $0.05 for each review. With AI off, the app makes no AI calls and costs nothing to run.
 
 ## Cost of one full review
 

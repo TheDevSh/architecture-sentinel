@@ -182,7 +182,7 @@ With AI off, agents use rule-based checks and image parsing uses local OCR. The 
 - Validate external input and LLM output with Pydantic v2 models.
 - Keep prompts in `app/prompts/` and LLM output schemas in `app/models/`.
 - Review checks live in `app/standards/{category}.json`, not in prompt text. Keep each check to a sentence or two. Give it a source only if the linked page really covers it, and leave `sources` empty for this project's own checks. Never reuse or renumber an ID.
-- Build specialist prompts with `build_review_prompt` in `app/prompts/shared.py`, which adds the shared evidence, severity, input-safety, and output rules. A problem that more than one specialist can report gets its level in `FIXED_LEVELS`, never in one specialist's prompt. Do not use names from `evals/datasets/` as prompt examples.
+- Build specialist prompts with `build_review_prompt` in `app/prompts/shared.py`, which adds the shared evidence, severity, input-safety, and output rules. A problem that more than one specialist can report gets its level in `FIXED_LEVELS`, with the specialists that own it, never in one specialist's prompt. Do not use names from `evals/datasets/` as prompt examples.
 - Keep specialist prompts grounded: analyze only the provided diagram/context, do not invent findings for areas that look fine, and stay inside that agent's concern.
 - Use LangChain `with_structured_output(...)` for LLM responses.
 - Reused AI answers must be visible: wrap review routes in `track_answers(request.fresh)` and report reuse with `with_reuse`. Keep answers in memory only.

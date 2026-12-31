@@ -32,7 +32,7 @@ _IN_TRANSIT = r"^(?!(?!.*transit).*\bat rest\b)"
 # Skips findings that are only about services proving who they are to each other.
 _SERVICE_AUTH = (
     r"\b(?:each other|one another|authentication between|service-to-service authentication is)\b|"
-    r"\bauthentication for (?:the )?[^.]*(?:→|->)"
+    r"\bauthentication for (?:the )?[^.]*(?:→|->)|^service authentication is"
 )
 _NOT_SERVICE_AUTH = (
     rf"^(?!(?!.*\b(?:users?|customers?|clients?|callers?|patients?|admins?|public|"
@@ -42,7 +42,7 @@ _NOT_SERVICE_AUTH = (
 _REDUNDANCY = r"(?:replicas?|standby|failover|high availability|ha|redundan\w*)\b"
 
 # Skips findings about repeating an action safely, which mention retries as the cause.
-_NOT_REPEATS = r"^(?!(?!.*(?:timeout|circuit|backoff|limit)).*idempoten)"
+_NOT_REPEATS = r"^(?!(?!.*(?:timeout|circuit|backoff|limit)).*(?:idempoten|protection against (?:a )?repeat))"
 
 TOPICS: dict[str, tuple[str, ...]] = {
     "missing_auth": (
@@ -71,7 +71,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
         _DATABASE,
         # The gap itself must be the missing copy: a finding about backups or regions
         # often mentions the replicas that do exist.
-        rf"\bsingle\b(?! region)|not redundan|"
+        rf"\bsingle\b(?! region)|not redundan|\bno replacement for a failed instance|"
         rf"{_ABSENT}(?:[^\w.]+\w+){{0,5}}[^\w.]+{_REDUNDANCY}|"
         rf"{_REDUNDANCY}(?: \w+){{0,3}} (?:is|are) (?:not|missing|absent)\b",
     ),
@@ -110,7 +110,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
         rf"{_ABSENT}|\bsingle\b",
         r"\bregion|disaster recovery",
         # Skips one-way copying between regions that both exist.
-        r"^(?!.*\bboth regions\b)",
+        r"^(?!.*\b(?:both regions|replication is shown only from))",
     ),
     # For designs that already use several zones.
     "single_zone": (

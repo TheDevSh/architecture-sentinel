@@ -145,6 +145,7 @@ class GradingTests(unittest.TestCase):
             ("missing_health_checks", "Services expose health checks, but no alerts are shown.", False),
             ("missing_health_checks", "No health checks are shown.", True),
             ("missing_fault_isolation", "Calls are retried, but no idempotency key is shown.", False),
+            ("missing_fault_isolation", "Retries: protection against repeating it is not shown.", False),
             ("missing_fault_isolation", "No timeout or idempotency key is shown.", True),
             ("redundant_databases", "Database A and B hold the same order rows.", True),
             ("users_wait_for_slow_work", "Users wait until the email is sent.", True),
@@ -373,6 +374,7 @@ class GradingTests(unittest.TestCase):
         for issue, topic, expected in (
             ("No sign-in is shown for agents.", "missing_auth", True),
             ("Users sign in with Okta.", "missing_auth", False),
+            ("Service authentication is not shown for the Gateway calls.", "missing_auth", False),
             ("Anyone can call every endpoint.", "missing_auth", True),
             ("Search shows private files to unauthorized employees.", "missing_auth", False),
             ("Authentication for the Cart → Stock calls is not shown.", "missing_auth", False),

@@ -36,9 +36,9 @@ The 35 full reviews:
 
 ## Estimated cost
 
-Cost of running all 69 once, using prices from December 31, 2026. **These are estimates.
-Only `gpt-6-luna` has been run: about $0.06 for
-each Basic run, and $0.27 for all five specialists.**
+Cost of running all 69 once, using prices from December 31, 2026. **These are
+estimates, except for the two models that have been run:** `gpt-6-luna` cost about $0.06 for
+each Basic run, and `gpt-6.1-terra` cost $1.86 at Standard.
 
 | Depth | OpenAI model | Cost | Claude model | Cost |
 |---|---|---|---|---|
@@ -113,25 +113,46 @@ Live runs send the eval diagrams and images to the provider. Reports are saved i
 | 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Medium | 100% (34/34) | 84% (31/37) | 0% (0/86) |
 | 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Low | 100% (34/34) | 92% (34/37) | 0% (0/86) |
 | 2026-12-31 | `gpt-6-luna`, Standard, fixed severity levels | 100% (34/34) | 95% (75/79) | 3% (5/180) |
+| 2026-12-31 | `gpt-6-luna`, Standard, shared severity levels | 100% (34/34) | 96% (76/79) | 2% (4/180) |
+| 2026-12-31 | **`gpt-6.1-terra`, Standard, final prompts** | 100% (34/34) | **97% (77/79)** | **4% (7/180)** |
 
 The first AI run used the first 66 cases. The later ones add the three C4 images.
 
-**All rows use the current labels and scorer, which were corrected after these runs.** The
-corrections came from reading these same results, so the figures are likely to be a little
-flattering. For example, the Standard run first scored 92% (73/79) and 10% (18/180). Each row is
-a single run, so small differences can be chance.
+**All rows use the current labels and scorer.** Both were corrected after reading the
+`gpt-6-luna` results, so those figures are a little flattering: the first Standard run
+originally scored 92% (73/79) and 10% (18/180). Nothing was changed after the Terra run. Each
+row is a single run, so small differences can be chance.
 
-**Scores move between runs.** Between the last two Basic runs, 14 of 35 designs moved by 20
-points or more, usually because the model rated a similar problem Critical in one run and High
-in the other, and those levels limit the score to 50 and 75. Common problems now have a fixed
-level. Whether that steadies the scores has not been measured yet.
+### Luna and Terra at Standard depth
 
-**Many designs score the same.** In the Standard run, 23 of 35 designs scored exactly 50, often
-because sign-in was not shown, which is always Critical.
+| | `gpt-6-luna` | `gpt-6.1-terra` |
+|---|---|---|
+| Known problems found | 96% (76/79) | 97% (77/79) |
+| False alarms | 2% (4/180) | 4% (7/180) |
+| Connections read from images | 69% (134/194) | 73% (141/194) |
+| Cost of the full run | about $0.26 | about $1.86 |
 
-The Standard run used `gpt-6-luna` in place of the usual Standard model, to test all five
-specialists cheaply. It made 255 calls and cost about $0.27, with 497,000 input tokens and
-503,000 output tokens. The prompts have changed since then.
+- **Accuracy was about the same**, for about seven times the cost. These cases may be too
+  easy to show what the stronger model adds.
+- **The prompts differed slightly.** Before the Terra run, each specialist was limited to the
+  severity levels for its own area. Luna has not been run with that change.
+- **Neither model reads dense images well.** On the largest one, Luna read at most 11 of 34
+  connections in any run, and Terra read 3. Check the text read from an image before reviewing.
+- **Many findings have no label:** 274 in the Terra run. Nobody has judged whether they are right.
+
+**Scores can move between runs.** Between two early Basic runs, 14 of 35 designs moved by 20
+points or more, mostly because a similar problem was rated Critical once and High the next
+time. Common problems now have fixed levels, but the final prompts have been run only once, so
+how steady they are has not been measured.
+
+**Many designs score the same.** In both of the runs compared above, 21 of 35 designs scored
+exactly 50, often because sign-in was not shown, which is always Critical.
+
+### Not tested, and what to do next
+
+Basic and Standard on OpenAI have been run in full. **Deep (`gpt-6.2-sol`) and all Claude models are
+supported but have not been evaluated.** If the project grows, run the evals on those models
+before relying on them. Check the model names and prices first, because both may have changed.
 
 The new security rules report plain HTTP unless a mesh or mutual TLS covers it, and stop
 reporting controls that the diagram does not mention. On the same cases, security

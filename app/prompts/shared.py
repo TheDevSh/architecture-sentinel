@@ -60,36 +60,68 @@ Explain the review as well as the findings, in plain language:
 - summary: one or two sentences on what the checks led you to conclude and which
   finding matters most."""
 
-# Every review gets this list, so two reviews never rate one problem differently.
-FIXED_LEVELS = """# Fixed levels
-These problems have the same level in every review, even if your own severity scale
-suggests another. Being on this list does not put a problem in your area.
-- CRITICAL: the input says that a retry, rerun, or repeated message duplicates, loses, or
-  corrupts data, or says that nothing prevents it.
-- MEDIUM: the input shows a retry, rerun, or event delivery that could repeat an important
+# Problems that more than one review can report, with one level for all of them. A review
+# only gets the ones in its area: given the whole list, reviews repeat each other's findings.
+FIXED_LEVELS: tuple[tuple[tuple[StandardCategory, ...], str], ...] = (
+    (
+        ("design", "resiliency"),
+        """- CRITICAL: the input says that a retry, rerun, or repeated message duplicates, loses, or
+  corrupts data, or says that nothing prevents it.""",
+    ),
+    (
+        ("resiliency",),
+        """- MEDIUM: the input shows a retry, rerun, or event delivery that could repeat an important
   action, and protection against repeats is just not shown. Word it as "not shown" and ask
-  for it to be confirmed. If the input shows nothing that repeats, do not report it.
-- HIGH: services call each other in a circle and wait for each reply. Use CRITICAL only
-  when the input says it already fails or never finishes.
-- HIGH: the input says data is lost while a connection or component is down, because
-  nothing keeps a local copy.
-- HIGH: the input says reports or analysis slow down a main flow by using its database.
+  for it to be confirmed. Write at most one such finding for the whole system. If the input
+  shows nothing that repeats, do not report it.""",
+    ),
+    (
+        ("design", "resiliency"),
+        """- HIGH: services call each other in a circle and wait for each reply. Use CRITICAL only
+  when the input says it already fails or never finishes.""",
+    ),
+    (
+        ("design", "availability", "resiliency"),
+        """- HIGH: the input says data is lost while a connection or component is down, because
+  nothing keeps a local copy.""",
+    ),
+    (
+        ("design", "resiliency"),
+        """- HIGH: the input says reports or analysis slow down a main flow by using its database.
 - HIGH: a new model version goes live with no evaluation, or with no older version kept.
-- HIGH: the input states any problem listed under "No working replacement" below.
-- MEDIUM: a pipeline keeps no copy of its raw input.
+- MEDIUM: a pipeline keeps no copy of its raw input.""",
+    ),
+    (
+        ("design", "availability", "resiliency"),
+        """- HIGH: there is no working replacement, because the input states any of these. An icon
+  drawn once does not say that there is only one.
+  - A database is a single instance or has no standby.
+  - A standby or replica shares storage, a host, or a power source with the main copy, so
+    one failure stops both.
+  - A needed network link has no other route.
+  - Switching to the standby takes hours or is done by hand.
+  - Backups were never restored as a test, or are kept in the same place as the data.""",
+    ),
+)
 
-No working replacement:
-- A database is a single instance or has no standby.
-- A standby or replica shares storage, a host, or a power source with the main copy, so
-  one failure stops both.
-- A needed network link has no other route.
-- Switching to the standby takes hours or is done by hand.
-- Backups were never restored as a test, or are kept in the same place as the data.
-An icon drawn once does not say that there is only one."""
+
+def fixed_levels_for(category: StandardCategory) -> str:
+    """List the shared levels for one review, or nothing if it has none."""
+    rules = [rule for owners, rule in FIXED_LEVELS if category in owners]
+    if not rules:
+        return ""
+    return "\n".join(
+        [
+            "# Fixed levels",
+            "Use these levels even if the severity scale above suggests another.",
+            *rules,
+        ]
+    )
+
 
 # Shared by the design and availability reviews.
-LOST_REPLACEMENT_RULES = """Always report every problem under "No working replacement" in Fixed levels that the
-input states."""
+LOST_REPLACEMENT_RULES = """Always report every "no working replacement" problem in Fixed levels that the input
+states."""
 
 # Shared by the design and resiliency reviews.
 WAITING_AND_SPIKE_RULES = """# Waiting and traffic spikes
@@ -118,16 +150,18 @@ def build_review_prompt(
     # Standards are data, so keep their braces from being read as template fields.
     standards = render_standards(category).replace("{", "{{").replace("}", "}}")
     system = "\n\n".join(
-        [
+        part
+        for part in [
             role,
             UNTRUSTED_INPUT_RULE,
             instructions,
-            FIXED_LEVELS,
+            fixed_levels_for(category),
             REVIEW_AREAS,
             standards,
             EVIDENCE_RULES,
             OVERVIEW_INSTRUCTIONS,
         ]
+        if part
     )
     return ChatPromptTemplate.from_messages(
         [("system", system), ("human", INPUT_MESSAGE)]

@@ -231,6 +231,18 @@ Invalid diagrams return HTTP `422` and specialist LLMs are not called.
 `evals/` scores the validation gate and the specialists against labelled diagrams.
 See [Evaluations.md](Evaluations.md) for what is covered, the expected cost per model, and results.
 
+### Which models have been tested
+
+| Depth on OpenAI | Architecture check | Known problems found | False alarms |
+|---|---|---|---|
+| Basic (`gpt-6-luna`) | 34/34 | 92% (34/37) | 0% (0/86) |
+| Standard (`gpt-6.1-terra`) | 34/34 | 97% (77/79) | 4% (7/180) |
+
+Each is one run over the project's own labelled cases, so treat them as a guide. The Basic
+run is from before severity levels were fixed for common problems. **Deep and all Claude models are supported but have not been
+evaluated.** To take the project further, run the evals on them first, and check for newer
+models and prices.
+
 ```bash
 uv run python -m evals                       # rules only: offline, free, ignores USE_LLM_REVIEWS
 uv run python -m evals --verbose             # also list findings that matched no label

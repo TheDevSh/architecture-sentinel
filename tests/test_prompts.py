@@ -44,25 +44,27 @@ class PromptTests(unittest.TestCase):
         self.assertIn("service mesh or mutual TLS", system)
         self.assertIn("silence is not a flaw", system)
 
-    def test_every_specialist_gets_the_same_fixed_levels(self) -> None:
+    def test_each_specialist_gets_only_the_fixed_levels_in_its_area(self) -> None:
         for name, prompt in PROMPTS.items():
             if name == "validation":
                 continue
-            with self.subTest(name=name):
-                system = prompt.format_messages(diagram_text="x", context="x")[0].text
-                self.assertEqual(system.count(FIXED_LEVELS), 1)
-                self.assertIn("When the input says a protection is in place", system)
+            system = prompt.format_messages(diagram_text="x", context="x")[0].text
+            self.assertIn("When the input says a protection is in place", system)
+            for owners, rule in FIXED_LEVELS:
+                with self.subTest(name=name, rule=rule[:60]):
+                    self.assertEqual(system.count(rule), int(name in owners))
 
     def test_repeats_are_critical_only_when_the_input_says_so(self) -> None:
-        self.assertIn("- CRITICAL: the input says that a retry, rerun", FIXED_LEVELS)
-        self.assertIn("- MEDIUM: the input shows a retry, rerun", FIXED_LEVELS)
-        self.assertIn("nothing that repeats, do not report it", FIXED_LEVELS)
+        system = RESILIENCY_REVIEW_PROMPT.format_messages(diagram_text="x", context="x")[0].text
+        self.assertIn("- CRITICAL: the input says that a retry, rerun", system)
+        self.assertIn("- MEDIUM: the input shows a retry, rerun", system)
+        self.assertIn("at most one such finding for the whole system", system)
 
     def test_design_and_availability_always_report_a_lost_replacement(self) -> None:
         for name in ("design", "availability"):
             with self.subTest(name=name):
                 system = PROMPTS[name].format_messages(diagram_text="x", context="x")[0].text
-                self.assertIn('Always report every problem under "No working replacement"', system)
+                self.assertIn('Always report every "no working replacement" problem', system)
 
     def test_security_problems_have_a_fixed_severity(self) -> None:
         system = SECURITY_REVIEW_PROMPT.format_messages(diagram_text="x", context="x")[0].text
