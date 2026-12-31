@@ -8,6 +8,7 @@ from app.prompts.diagram_validation import DIAGRAM_VALIDATION_PROMPT
 from app.prompts.image_parsing import IMAGE_PARSING_PROMPT
 from app.prompts.resiliency_review import RESILIENCY_REVIEW_PROMPT
 from app.prompts.security_review import SECURITY_REVIEW_PROMPT
+from app.prompts.shared import FIXED_LEVELS
 from app.services.diagram_facts import read_diagram_facts
 from app.validators.rule_based import RuleBasedDiagramValidator
 
@@ -43,37 +44,35 @@ class PromptTests(unittest.TestCase):
         self.assertIn("service mesh or mutual TLS", system)
         self.assertIn("silence is not a flaw", system)
 
-    def test_common_problems_have_a_fixed_severity(self) -> None:
-        for name, rules in {
-            "design": (
-                "CRITICAL: a retry or rerun can duplicate",
-                "HIGH: services call each other in a circle",
-                "A database is a single instance or has no standby",
-                "A standby or replica shares storage",
-                "HIGH: the input says data is lost while",
-                "HIGH: the input says reports or analysis slow down",
-                "HIGH: a new model version goes live",
-                "MEDIUM: a pipeline keeps no copy",
-            ),
-            "security": (
-                "CRITICAL: missing sign-in for people or outside callers",
-                "CRITICAL: the input shows or says that people can see private data",
-                "HIGH: personal data is sent by email",
-            ),
-            "availability": (
-                "A database is a single instance or has no standby",
-                "A needed network link has no other route",
-                "Backups were never restored as a test",
-            ),
-            "resiliency": (
-                "CRITICAL: a retry or rerun can duplicate",
-                "HIGH: the input says data is lost while",
-            ),
-        }.items():
-            system = PROMPTS[name].format_messages(diagram_text="x", context="x")[0].text
-            for rule in rules:
-                with self.subTest(name=name, rule=rule):
-                    self.assertIn(rule, system)
+    def test_every_specialist_gets_the_same_fixed_levels(self) -> None:
+        for name, prompt in PROMPTS.items():
+            if name == "validation":
+                continue
+            with self.subTest(name=name):
+                system = prompt.format_messages(diagram_text="x", context="x")[0].text
+                self.assertEqual(system.count(FIXED_LEVELS), 1)
+                self.assertIn("When the input says a protection is in place", system)
+
+    def test_repeats_are_critical_only_when_the_input_says_so(self) -> None:
+        self.assertIn("- CRITICAL: the input says that a retry, rerun", FIXED_LEVELS)
+        self.assertIn("- MEDIUM: the input shows a retry, rerun", FIXED_LEVELS)
+        self.assertIn("nothing that repeats, do not report it", FIXED_LEVELS)
+
+    def test_design_and_availability_always_report_a_lost_replacement(self) -> None:
+        for name in ("design", "availability"):
+            with self.subTest(name=name):
+                system = PROMPTS[name].format_messages(diagram_text="x", context="x")[0].text
+                self.assertIn('Always report every problem under "No working replacement"', system)
+
+    def test_security_problems_have_a_fixed_severity(self) -> None:
+        system = SECURITY_REVIEW_PROMPT.format_messages(diagram_text="x", context="x")[0].text
+        for rule in (
+            "CRITICAL: missing sign-in for people or outside callers",
+            "CRITICAL: the input shows or says that people can see private data",
+            "HIGH: personal data is sent by email",
+        ):
+            with self.subTest(rule=rule):
+                self.assertIn(rule, system)
 
     def test_blocking_calls_alone_are_not_a_problem(self) -> None:
         for name in ("design", "resiliency"):

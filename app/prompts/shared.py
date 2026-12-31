@@ -29,6 +29,8 @@ EVIDENCE_RULES = """# What to report
 - A diagram leaves things out. Report an omission only when something that is
   shown clearly needs the missing part, and word it as "not shown" rather than
   as fact. When the context says it is absent, report it as fact.
+- When the input says a protection is in place, accept it. Do not report that its
+  settings are not shown, such as how many retries, or where tested backups are kept.
 - An arrow that looks wrong or is missing may only be a drawing mistake. If the flow
   cannot work as drawn and nothing else confirms the problem, report it as MEDIUM and
   ask for the diagram to be confirmed. If the context confirms it, rate it normally.
@@ -58,16 +60,36 @@ Explain the review as well as the findings, in plain language:
 - summary: one or two sentences on what the checks led you to conclude and which
   finding matters most."""
 
-# Shared by the design and availability reviews, so both rate these the same.
-LOST_REPLACEMENT_RULES = """# No working replacement
-Report each of these whenever the input states it, and rate it HIGH. An icon drawn once
-does not say that there is only one.
+# Every review gets this list, so two reviews never rate one problem differently.
+FIXED_LEVELS = """# Fixed levels
+These problems have the same level in every review, even if your own severity scale
+suggests another. Being on this list does not put a problem in your area.
+- CRITICAL: the input says that a retry, rerun, or repeated message duplicates, loses, or
+  corrupts data, or says that nothing prevents it.
+- MEDIUM: the input shows a retry, rerun, or event delivery that could repeat an important
+  action, and protection against repeats is just not shown. Word it as "not shown" and ask
+  for it to be confirmed. If the input shows nothing that repeats, do not report it.
+- HIGH: services call each other in a circle and wait for each reply. Use CRITICAL only
+  when the input says it already fails or never finishes.
+- HIGH: the input says data is lost while a connection or component is down, because
+  nothing keeps a local copy.
+- HIGH: the input says reports or analysis slow down a main flow by using its database.
+- HIGH: a new model version goes live with no evaluation, or with no older version kept.
+- HIGH: the input states any problem listed under "No working replacement" below.
+- MEDIUM: a pipeline keeps no copy of its raw input.
+
+No working replacement:
 - A database is a single instance or has no standby.
 - A standby or replica shares storage, a host, or a power source with the main copy, so
   one failure stops both.
 - A needed network link has no other route.
 - Switching to the standby takes hours or is done by hand.
-- Backups were never restored as a test, or are kept in the same place as the data."""
+- Backups were never restored as a test, or are kept in the same place as the data.
+An icon drawn once does not say that there is only one."""
+
+# Shared by the design and availability reviews.
+LOST_REPLACEMENT_RULES = """Always report every problem under "No working replacement" in Fixed levels that the
+input states."""
 
 # Shared by the design and resiliency reviews.
 WAITING_AND_SPIKE_RULES = """# Waiting and traffic spikes
@@ -100,6 +122,7 @@ def build_review_prompt(
             role,
             UNTRUSTED_INPUT_RULE,
             instructions,
+            FIXED_LEVELS,
             REVIEW_AREAS,
             standards,
             EVIDENCE_RULES,

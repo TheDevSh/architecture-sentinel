@@ -31,17 +31,23 @@ _IN_TRANSIT = r"^(?!(?!.*transit).*\bat rest\b)"
 
 # Skips findings that are only about services proving who they are to each other.
 _SERVICE_AUTH = (
-    r"\b(?:each other|one another|authentication between|service-to-service authentication is)\b"
+    r"\b(?:each other|one another|authentication between|service-to-service authentication is)\b|"
+    r"\bauthentication for (?:the )?[^.]*(?:→|->)"
 )
 _NOT_SERVICE_AUTH = (
     rf"^(?!(?!.*\b(?:users?|customers?|clients?|callers?|patients?|admins?|public|"
     rf"(?:sign|log)s?[- ]?in|encrypt\w*|unencrypted|plain ?text|http)\b).*{_SERVICE_AUTH})"
 )
 
+_REDUNDANCY = r"(?:replicas?|standby|failover|high availability|ha|redundan\w*)\b"
+
+# Skips findings about repeating an action safely, which mention retries as the cause.
+_NOT_REPEATS = r"^(?!(?!.*(?:timeout|circuit|backoff|limit)).*idempoten)"
+
 TOPICS: dict[str, tuple[str, ...]] = {
     "missing_auth": (
-        rf"{_ABSENT}|unauthenticated|unauthorized",
-        r"authenticat|authoriz|\bauth\b|identity|\b(?:sign|log)s?[- ]?in\b",
+        rf"{_ABSENT}|unauthenticated|\bunauthorized (?:access|calls?|callers?|requests?)|\banyone can\b",
+        r"authenticat|authoriz|\bauth\b|identity|\bprove who|\banyone can call|\b(?:sign|log)s?[- ]?in\b",
         _NOT_SERVICE_AUTH,
         # Such a finding may still mention that users do sign in.
         r"^(?!(?:service-to-service )?authentication (?:between (?!.*?\b(?:users?|clients?|"
@@ -53,6 +59,7 @@ TOPICS: dict[str, tuple[str, ...]] = {
     "missing_client_encryption": (
         *_ENCRYPTION_GAP,
         _IN_TRANSIT,
+        _NOT_SERVICE_AUTH,
         r"^(?!.*\b(?:internal|inter-service|(?:service|gateway)[- ]to[- ]|"
         r"between (?!(?:the )?client))\b)",
     ),
@@ -62,7 +69,11 @@ TOPICS: dict[str, tuple[str, ...]] = {
     ),
     "database_not_redundant": (
         _DATABASE,
-        r"\bsingle\b|\breplicas?\b|failover|high availability|\bha\b|redundan",
+        # The gap itself must be the missing copy: a finding about backups or regions
+        # often mentions the replicas that do exist.
+        rf"\bsingle\b(?! region)|not redundan|"
+        rf"{_ABSENT}(?:[^\w.]+\w+){{0,5}}[^\w.]+{_REDUNDANCY}|"
+        rf"{_REDUNDANCY}(?: \w+){{0,3}} (?:is|are) (?:not|missing|absent)\b",
     ),
     "users_wait_for_slow_work": (
         r"\bwait|(?<!non-)\bblock|\bsynchronous",
@@ -76,11 +87,11 @@ TOPICS: dict[str, tuple[str, ...]] = {
     # Narrow: skips findings tied to a named (capitalized) component.
     "claims_no_queue": (
         rf"{_ABSENT}(?:\W+\w+){{0,5}}\W+(?:async\w*|queues?|event[- ](?:driven|stream\w*)|decoupl\w*)\b",
-        r"^(?!.*(?:circular|\bcycl))",
+        r"^(?!.*(?:circular|\bcycl|dead[- ]letter))",
         r"^(?!.*\b(?:at|between|for|from|in|to) (?:the )?(?-i:[A-Z]))",
     ),
     "missing_cache": (
-        rf"{_ABSENT}(?:\W+\w+){{0,4}}\W+(?:cach\w*|cdn)\b(?!['’])|"
+        rf"{_ABSENT}(?! flow)(?:\W+\w+){{0,4}}\W+(?:cach\w*|cdn)\b(?!['’])|"
         r"\b(?:cach\w*|cdn) (?:is|are) (?:not|missing|absent)\b",
     ),
     "missing_autoscaling": (
@@ -88,16 +99,18 @@ TOPICS: dict[str, tuple[str, ...]] = {
         rf"auto-?\s?scal|serverless|{_ALWAYS_ON}",
     ),
     "redundant_databases": (
-        r"\b(?:multiple|redundant|duplicate|separate|several|two|three)\b",
+        r"\b(?:multiple|redundant|duplicate|separate|several|two|three)\b|\bsame (?:\w+ )?rows\b",
         _DATABASE,
     ),
     "missing_load_balancer": (
         _ABSENT,
-        r"load[- ]balanc",
+        r"load[- ]balanc(?!ing path)",
     ),
     "missing_multi_region": (
         rf"{_ABSENT}|\bsingle\b",
         r"\bregion|disaster recovery",
+        # Skips one-way copying between regions that both exist.
+        r"^(?!.*\bboth regions\b)",
     ),
     # For designs that already use several zones.
     "single_zone": (
@@ -107,15 +120,18 @@ TOPICS: dict[str, tuple[str, ...]] = {
     "missing_fault_isolation": (
         _ABSENT,
         r"circuit[- ]breaker|\bretr(?:y|ies)\b|timeout|bulkhead|fault[- ]isolation",
+        _NOT_REPEATS,
     ),
     # Narrow: for designs with timeouts and retries but no circuit breaker.
     "missing_timeouts_or_retries": (
         _ABSENT,
         r"\bretr(?:y|ies)\b|timeout|fault[- ]isolation",
+        _NOT_REPEATS,
     ),
     "missing_health_checks": (
         _ABSENT,
         r"health[- ]?check|readiness|liveness|\bprobes?\b",
+        r"^(?!.*\b(?:has|have|expose) health[- ]?checks?\b)",
     ),
     "circular_dependency": (
         r"circular|\bcycl(?:e|es|ic|ical)\b|depend(?:s|encies|ency)? on each other",

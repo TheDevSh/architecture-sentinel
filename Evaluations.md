@@ -37,7 +37,8 @@ The 35 full reviews:
 ## Estimated cost
 
 Cost of running all 69 once, using prices from December 31, 2026. **These are estimates.
-Only Basic on OpenAI has been run: each run cost about $0.06.**
+Only `gpt-6-luna` has been run: about $0.06 for
+each Basic run, and $0.27 for all five specialists.**
 
 | Depth | OpenAI model | Cost | Claude model | Cost |
 |---|---|---|---|---|
@@ -106,21 +107,31 @@ Live runs send the eval diagrams and images to the provider. Reports are saved i
 
 | Date | Run | Architecture check | Known problems found | False alarms |
 |---|---|---|---|---|
-| 2026-12-31 | Keyword rules (AI off) | 100% (34/34) | 46% (36/79) | 0% (0/166) |
-| 2026-12-31 | `gpt-6-luna`, Basic, first run | 100% (34/34) | 72% (26/36) | 14% (11/79) |
-| 2026-12-31 | `gpt-6-luna`, Basic, new security rules | 100% (34/34) | 87% (33/38) | 8% (7/89) |
-| 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Medium | 100% (34/34) | 76% (29/38) | 4% (4/89) |
-| 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Low | 100% (34/34) | 87% (33/38) | 9% (8/89) |
+| 2026-12-31 | Keyword rules (AI off) | 100% (34/34) | 43% (34/79) | 0% (0/180) |
+| 2026-12-31 | `gpt-6-luna`, Basic, first run | 100% (34/34) | 80% (28/35) | 8% (6/76) |
+| 2026-12-31 | `gpt-6-luna`, Basic, new security rules | 100% (34/34) | 92% (34/37) | 2% (2/86) |
+| 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Medium | 100% (34/34) | 84% (31/37) | 0% (0/86) |
+| 2026-12-31 | `gpt-6-luna`, Basic, service authentication as Low | 100% (34/34) | 92% (34/37) | 0% (0/86) |
+| 2026-12-31 | `gpt-6-luna`, Standard, fixed severity levels | 100% (34/34) | 95% (75/79) | 3% (5/180) |
 
-The first two rows used the first 66 cases. The later ones add the three C4 images. All AI
-rows use the current scorer, which was updated after some of the runs to recognize more
-wordings. As first scored, the second AI run had 76% (29/38) and 7% (6/89), and the third had
-76% (29/38) and 17% (15/89), because the scorer mistook missing authentication between
-services for missing sign-in. Each row is a single run, so differences this size can be chance.
+The first AI run used the first 66 cases. The later ones add the three C4 images.
 
-**Scores move between runs.** Between the last two runs, 14 of 35 designs moved by 20 points
-or more, usually because the model rated a similar problem Critical in one run and High in the
-other, and those levels limit the score to 50 and 75.
+**All rows use the current labels and scorer, which were corrected after these runs.** The
+corrections came from reading these same results, so the figures are likely to be a little
+flattering. For example, the Standard run first scored 92% (73/79) and 10% (18/180). Each row is
+a single run, so small differences can be chance.
+
+**Scores move between runs.** Between the last two Basic runs, 14 of 35 designs moved by 20
+points or more, usually because the model rated a similar problem Critical in one run and High
+in the other, and those levels limit the score to 50 and 75. Common problems now have a fixed
+level. Whether that steadies the scores has not been measured yet.
+
+**Many designs score the same.** In the Standard run, 23 of 35 designs scored exactly 50, often
+because sign-in was not shown, which is always Critical.
+
+The Standard run used `gpt-6-luna` in place of the usual Standard model, to test all five
+specialists cheaply. It made 255 calls and cost about $0.27, with 497,000 input tokens and
+503,000 output tokens. The prompts have changed since then.
 
 The new security rules report plain HTTP unless a mesh or mutual TLS covers it, and stop
 reporting controls that the diagram does not mention. On the same cases, security

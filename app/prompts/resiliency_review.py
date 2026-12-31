@@ -21,10 +21,5 @@ Severity:
 
 """ + WAITING_AND_SPIKE_RULES + """
 
-Always give these problems the same level:
-- CRITICAL: a retry or rerun can duplicate, lose, or corrupt data.
-- HIGH: the input says data is lost while a connection or component is down, because
-  nothing keeps a local copy.
-
 Set category to "Resiliency" for every finding.""",
 )
