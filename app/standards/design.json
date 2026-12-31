@@ -1,0 +1,342 @@
+[
+  {
+    "id": "DES-01",
+    "title": "Clear responsibilities",
+    "check": "Each component has one clear job and is used by some flow. Look for orphaned or duplicated components, and for one component doing unrelated jobs.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "Azure",
+        "ref": "RE:01",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Promote modular design",
+        "url": "https://docs.cloud.google.com/architecture/framework/performance-optimization/promote-modular-design"
+      }
+    ]
+  },
+  {
+    "id": "DES-02",
+    "title": "Data ownership",
+    "check": "Each dataset has one owner, and in a microservice design each service usually has its own database. Look for several services writing to the same store, and for writes to two stores that can disagree.",
+    "applies_to": null,
+    "sources": []
+  },
+  {
+    "id": "DES-03",
+    "title": "Complete flows",
+    "check": "Each flow has a start, an end, and a sensible direction. Look for dead ends, clients bypassing the layer meant to front a service, and flows that need a component that is not shown.",
+    "applies_to": null,
+    "sources": []
+  },
+  {
+    "id": "DES-04",
+    "title": "Fitting protocols",
+    "check": "A stated protocol suits its interaction. Look for polling where push is needed, large payloads in requests or queues, protocols the client cannot use, and long jobs held on one open request. Unlabelled arrows are normal, not a finding.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      }
+    ]
+  },
+  {
+    "id": "DES-05",
+    "title": "No circular dependencies",
+    "check": "Follow the arrows for a path back to its start and name it in full, such as A -> B -> C -> A. Report it only when each component needs the next to do its work. Two-way arrows, replies, callbacks, replication, asynchronous events, retraining, and bounded retry or agent loops do not count by themselves.",
+    "applies_to": null,
+    "sources": []
+  },
+  {
+    "id": "DES-06",
+    "title": "Loose coupling",
+    "check": "Slow or retryable work is decoupled from the user's request. Look for people waiting on work that could finish later, and for fan-out on every request. Blocking calls alone are not a problem.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      },
+      {
+        "framework": "Azure",
+        "ref": "PE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/scale-partition"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Promote modular design",
+        "url": "https://docs.cloud.google.com/architecture/framework/performance-optimization/promote-modular-design"
+      }
+    ]
+  },
+  {
+    "id": "DES-07",
+    "title": "No bottlenecks",
+    "check": "No single component limits several flows. Look for a shared component, a single writer, or a read-heavy path with no cache. Say which flow it limits.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "PERF03-BP05",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf03.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "PE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/scale-partition"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Take advantage of horizontal scalability",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/horizontal-scalability"
+      }
+    ]
+  },
+  {
+    "id": "DES-08",
+    "title": "Failover structure",
+    "check": "Stateful and shared components on critical flows survive a failure. Look for one instance with no standby, a standby with no route to it, and replicas that share one failure domain.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL10-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Build highly available systems through resource redundancy",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/build-highly-available-systems"
+      }
+    ]
+  },
+  {
+    "id": "DES-09",
+    "title": "Replaceable instances",
+    "check": "Instances can be added or replaced freely. Look for session or run state kept on one server.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL05-BP06",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "PE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/scale-partition"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Take advantage of horizontal scalability",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/horizontal-scalability"
+      }
+    ]
+  },
+  {
+    "id": "DES-10",
+    "title": "Fitting data stores",
+    "check": "Each store suits how its data is read and written.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "PERF03-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf03.html"
+      }
+    ]
+  },
+  {
+    "id": "DES-20",
+    "title": "Consistency across services",
+    "check": "Chatty calls, consistency across services, repeated messages that are not safe to process twice.",
+    "applies_to": "Backend or microservices",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      }
+    ]
+  },
+  {
+    "id": "DES-21",
+    "title": "Event handling",
+    "check": "Ordering, duplicates, replay, consumer lag, schema ownership.",
+    "applies_to": "Event-driven or streaming",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      }
+    ]
+  },
+  {
+    "id": "DES-22",
+    "title": "Serverless limits",
+    "check": "Time and concurrency limits, connection exhaustion on relational databases, functions calling functions synchronously.",
+    "applies_to": "Serverless",
+    "sources": []
+  },
+  {
+    "id": "DES-23",
+    "title": "Client and server split",
+    "check": "Business logic in the client, many calls per screen, static asset delivery.",
+    "applies_to": "Web frontend plus backend",
+    "sources": []
+  },
+  {
+    "id": "DES-24",
+    "title": "Mobile conditions",
+    "check": "Offline use and sync conflicts, unreliable networks, push through the platform service, old app versions still calling the API.",
+    "applies_to": "Mobile",
+    "sources": []
+  },
+  {
+    "id": "DES-25",
+    "title": "Pipeline loads",
+    "check": "Whether raw data is kept, full versus incremental loads, reruns without duplicates, partial loads visible to readers, load on the source system.",
+    "applies_to": "ETL or ELT pipeline",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      }
+    ]
+  },
+  {
+    "id": "DES-26",
+    "title": "Data platform flow",
+    "check": "Dependencies between jobs, backfill, late data, source schema changes, quality checks before publishing, dataset ownership, batch and streaming paths that disagree.",
+    "applies_to": "Data engineering platform",
+    "sources": []
+  },
+  {
+    "id": "DES-27",
+    "title": "Analytics separation",
+    "check": "Reports querying the transactional database, one metric defined in several places, freshness that misses the stated need.",
+    "applies_to": "Analytics or BI",
+    "sources": []
+  },
+  {
+    "id": "DES-28",
+    "title": "Repeatable analysis",
+    "check": "A path from notebook to repeatable job, versioned data and code, how results reach users. Do not expect production serving for exploratory work.",
+    "applies_to": "Data science project",
+    "sources": []
+  },
+  {
+    "id": "DES-29",
+    "title": "ML lifecycle",
+    "check": "Different feature logic in training and serving, data leakage, model versioning, batch versus online serving, evaluation before release, rollback, drift monitoring.",
+    "applies_to": "ML system",
+    "sources": [
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Performance optimization",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/performance-optimization"
+      }
+    ]
+  },
+  {
+    "id": "DES-30",
+    "title": "LLM application flow",
+    "check": "Ingestion separate from query, index refresh, retrieval between user and model, provider limits and fallback, output validation, streaming of slow responses.",
+    "applies_to": "LLM app or RAG",
+    "sources": [
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability"
+      },
+      {
+        "framework": "AWS",
+        "ref": "AGENTPERF02-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentperf02.html"
+      }
+    ]
+  },
+  {
+    "id": "DES-31",
+    "title": "Agent boundaries",
+    "check": "Clear agent roles, step and budget limits, tool boundaries, shared state ownership, human approval before irreversible actions, resuming a failed run.",
+    "applies_to": "Agentic AI",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTREL02-BP05",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentrel02.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "AGENTREL04-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentrel04.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  },
+  {
+    "id": "DES-32",
+    "title": "Harness separation",
+    "check": "Control loop, model client, tool execution, context, and session storage kept separate. Sandboxed tools, cancellation, permission checks outside the model, traces.",
+    "applies_to": "Agent harness",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTOPS05-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentops05.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  },
+  {
+    "id": "DES-33",
+    "title": "On-premise limits",
+    "check": "Fixed capacity, shared rack, power, or storage, manual failover, one link between sites.",
+    "applies_to": "On-premise or hybrid",
+    "sources": [
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      }
+    ]
+  },
+  {
+    "id": "DES-34",
+    "title": "Edge conditions",
+    "check": "Intermittent links, local buffering, device updates, bursts when devices reconnect.",
+    "applies_to": "IoT or edge",
+    "sources": []
+  }
+]

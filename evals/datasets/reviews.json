@@ -4,30 +4,34 @@
     "diagram_text": "Client -> API Gateway -> Order Service -> PostgreSQL",
     "context": "Public e-commerce checkout API with traffic spikes during sales. One instance of each component in one region. No authentication and no TLS yet.",
     "expected": {
-      "design": ["database_not_redundant", "missing_async"],
+      "design": ["database_not_redundant", "unhandled_traffic_spikes"],
       "security": ["missing_auth", "missing_encryption"],
       "cost": ["missing_autoscaling"],
       "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region"],
-      "resiliency": ["missing_fault_isolation", "missing_async"]
+      "resiliency": ["missing_fault_isolation", "unhandled_traffic_spikes"]
     }
   },
   {
     "id": "exposed-database",
     "diagram_text": "flowchart LR\n  Internet --> API[Admin API]\n  Internet --> DB[(Customer Database)]\n  API --> DB",
     "context": "The database has a public IP so analysts can connect from home. API and analysts sign in through OAuth. All connections use TLS.",
-    "expected": {"security": ["exposed_database"]},
-    "forbidden": {"security": ["missing_auth", "missing_transit_encryption"]}
+    "expected": {
+      "security": ["exposed_database"]
+    },
+    "forbidden": {
+      "security": ["missing_auth", "missing_transit_encryption"]
+    }
   },
   {
     "id": "hardened-platform",
     "diagram_text": "flowchart LR\n  Client -->|HTTPS| CDN[CDN]\n  CDN --> LB[Load Balancer]\n  LB --> API[Order API, autoscaler, health checks]\n  API --> IDP[OAuth identity provider]\n  API --> Cache[(Redis cache)]\n  API -->|retry, timeout, circuit breaker| Pay[Payment Service]\n  API --> Queue[Order queue]\n  Queue --> Worker[Order workers]\n  Worker --> DB[(Orders Database, private subnet, encryption at rest)]\n  DB --> Replica[(Standby replica, automatic failover)]\n  LB --> DR[Second region, multi-region active-active]",
     "context": "Both regions run the full stack.",
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache", "database_not_redundant"],
+      "design": ["claims_no_queue", "missing_cache", "database_not_redundant"],
       "security": ["missing_auth", "missing_client_encryption", "exposed_database"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region"],
-      "resiliency": ["missing_fault_isolation", "no_async_anywhere", "missing_health_checks"]
+      "resiliency": ["missing_fault_isolation", "claims_no_queue", "missing_health_checks"]
     }
   },
   {
@@ -46,11 +50,11 @@
     "diagram_text": "Browser -> Cloudflare -> HAProxy -> Ticket Service\nTicket Service -> Keycloak\nTicket Service -> RabbitMQ -> Email Worker\nTicket Service -> Aurora with two read copies in other zones",
     "context": "Every hop uses mutual SSL. Users log in with Keycloak.",
     "forbidden": {
-      "design": ["no_async_anywhere"],
+      "design": ["claims_no_queue"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache"],
       "availability": ["missing_load_balancer"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -58,24 +62,433 @@
     "diagram_text": "Client -> API Gateway -> Author Service -> Books Database\nAPI Gateway -> Event Calendar Service -> Books Database",
     "context": "Author Service manages book authors. Event Calendar Service lists book signings. All calls are blocking HTTP. Anyone can call every endpoint, including writes.",
     "expected": {
-      "design": ["missing_async"],
-      "security": ["missing_auth", "missing_encryption"],
-      "resiliency": ["missing_async"]
+      "security": ["missing_auth", "missing_encryption"]
     }
   },
   {
     "id": "duplicate-stores",
     "diagram_text": "flowchart LR\n  App[Reporting Service] --> A[(Sales Database A)]\n  App --> B[(Sales Database B)]\n  App --> C[(Sales Database C)]",
     "context": "All three databases hold the same sales rows, copied by hand. Servers run at fixed size around the clock, but reports only run on weekday mornings and repeat the same queries.",
-    "expected": {"cost": ["redundant_databases", "missing_autoscaling", "missing_cache"]}
+    "expected": {
+      "cost": ["redundant_databases", "missing_autoscaling", "missing_cache"]
+    }
   },
   {
     "id": "sync-chain",
     "diagram_text": "@startuml\n[Mobile Client] --> [Booking Service]\n[Booking Service] --> [Payment Service]\n[Payment Service] --> [Fraud Service]\n[Fraud Service] --> [Email Service]\n@enduml",
     "context": "Each call waits for the next one with no timeout. Users wait until the email is sent. Kubernetes has no probes configured.",
     "expected": {
-      "design": ["missing_async"],
-      "resiliency": ["missing_fault_isolation", "missing_async", "missing_health_checks"]
+      "design": ["users_wait_for_slow_work"],
+      "resiliency": ["missing_fault_isolation", "users_wait_for_slow_work", "missing_health_checks"]
+    }
+  },
+  {
+    "id": "booking-mermaid",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "diagram_file": "booking.mmd",
+    "context": "Booking Service calls the Payment Provider directly and waits with no timeout or retry. PostgreSQL is a single instance with no standby; nightly backups are restored every month as a test. All traffic uses TLS and users sign in through Cognito. Each service runs three autoscaled instances across two zones behind the gateway, which balances load. Course reads come from Redis.",
+    "expected": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "missing_backup"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "booking-c4",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "diagram_file": "booking-c4.mmd",
+    "context": "Booking Service calls the Payment Provider directly and waits with no timeout or retry. PostgreSQL is a single instance with no standby; nightly backups are restored every month as a test. All traffic uses TLS and users sign in through Cognito. Each service runs three autoscaled instances across two zones behind the gateway, which balances load. Course reads come from Redis.",
+    "expected": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "missing_backup"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "booking-plantuml",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "diagram_file": "booking.puml",
+    "context": "Booking Service calls the Payment Provider directly and waits with no timeout or retry. PostgreSQL is a single instance with no standby; nightly backups are restored every month as a test. All traffic uses TLS and users sign in through Cognito. Each service runs three autoscaled instances across two zones behind the gateway, which balances load. Course reads come from Redis.",
+    "expected": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "missing_backup"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "booking-graphviz",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "diagram_file": "booking.dot",
+    "context": "Booking Service calls the Payment Provider directly and waits with no timeout or retry. PostgreSQL is a single instance with no standby; nightly backups are restored every month as a test. All traffic uses TLS and users sign in through Cognito. Each service runs three autoscaled instances across two zones behind the gateway, which balances load. Course reads come from Redis.",
+    "expected": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "missing_backup"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "booking-arrow",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "diagram_file": "booking.txt",
+    "context": "Booking Service calls the Payment Provider directly and waits with no timeout or retry. PostgreSQL is a single instance with no standby; nightly backups are restored every month as a test. All traffic uses TLS and users sign in through Cognito. Each service runs three autoscaled instances across two zones behind the gateway, which balances load. Course reads come from Redis.",
+    "expected": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "missing_backup"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "booking-image",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "image_file": "booking.png",
+    "context": "Booking Service calls the Payment Provider directly and waits with no timeout or retry. PostgreSQL is a single instance with no standby; nightly backups are restored every month as a test. All traffic uses TLS and users sign in through Cognito. Each service runs three autoscaled instances across two zones behind the gateway, which balances load. Course reads come from Redis.",
+    "expected": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_transit_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "missing_backup"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "policy-assistant",
+    "complexity": "moderate",
+    "system_type": "ai-engineering",
+    "diagram_file": "policy-assistant.puml",
+    "context": "Employees ask questions about HR and legal documents. The connector reads every SharePoint site with one admin account, and the Retriever returns the best matches to anyone, including documents the employee cannot open in SharePoint. The Assistant API uses one Hosted LLM provider and shows an error when it is down. Employees sign in with SSO and all traffic uses TLS. Ingestion runs hourly.",
+    "expected": {
+      "security": ["ignores_document_permissions"],
+      "availability": ["single_model_provider"],
+      "resiliency": ["single_model_provider"]
+    },
+    "forbidden": {
+      "security": ["missing_auth", "missing_transit_encryption"]
+    }
+  },
+  {
+    "id": "cold-chain-sensors",
+    "complexity": "moderate",
+    "system_type": "iot",
+    "diagram_file": "cold-chain.txt",
+    "context": "4,000 sensors report every 30 seconds. Mosquitto runs on one virtual machine. Devices keep no local copy, so readings are lost when the link or the broker is down. All sensors share one MQTT password that is printed in the setup guide. TimescaleDB has a hot standby with automatic failover.",
+    "expected": {
+      "availability": ["broker_not_redundant"],
+      "security": ["shared_credentials"],
+      "resiliency": ["no_local_buffer"]
+    },
+    "forbidden": {
+      "availability": ["database_not_redundant"]
+    }
+  },
+  {
+    "id": "transfer-sequence",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "diagram_file": "transfer-sequence.puml",
+    "context": "Every step is a blocking HTTPS call. If the Partner Bank call fails after the debit, support staff correct the ledger by hand. The app retries POST /transfers after 10 seconds without a request ID, so a slow transfer can be sent twice. Customers wait for the receipt to be sent. Customers sign in with a device-bound passkey.",
+    "expected": {
+      "design": ["users_wait_for_slow_work"],
+      "resiliency": ["duplicate_side_effects", "users_wait_for_slow_work"]
+    },
+    "forbidden": {
+      "design": ["circular_dependency"],
+      "security": ["missing_auth"]
+    }
+  },
+  {
+    "id": "churn-notebook",
+    "complexity": "moderate",
+    "system_type": "data-science",
+    "diagram_file": "churn-notebook.txt",
+    "context": "One analyst runs the notebook by hand on a laptop each month. The files and the model are overwritten every time and are not versioned. The CSV files contain customer names and payment history and are emailed to the retention team. The predictions decide who gets a discount. A missed day causes no harm.",
+    "expected": {
+      "design": ["not_reproducible"],
+      "security": ["personal_data_exposed"]
+    },
+    "forbidden": {
+      "availability": ["missing_multi_region", "missing_load_balancer"]
+    }
+  },
+  {
+    "id": "field-inspection-image",
+    "complexity": "moderate",
+    "system_type": "mobile",
+    "image_file": "field-inspection.png",
+    "context": "Inspectors work offline for hours. When two inspectors edit the same record, the last upload silently replaces the other. The app contains a storage key that can read and write the whole Photo Bucket. Users sign in through Auth0 and all traffic uses TLS.",
+    "expected": {
+      "design": ["sync_conflicts"],
+      "security": ["secret_in_client"]
+    },
+    "forbidden": {
+      "design": ["circular_dependency"],
+      "security": ["missing_auth", "missing_transit_encryption"]
+    }
+  },
+  {
+    "id": "claims-hybrid-text-and-image",
+    "complexity": "moderate",
+    "system_type": "hybrid",
+    "diagram_file": "claims-hybrid.txt",
+    "image_file": "claims-hybrid.jpg",
+    "context": "Every claim needs a policy lookup on the mainframe, and Claims API waits for it with no timeout. There is one VPN tunnel and no other route. Agents sign in through Entra ID.",
+    "expected": {
+      "availability": ["single_site_link"],
+      "resiliency": ["missing_fault_isolation"]
+    },
+    "forbidden": {
+      "design": ["database_not_redundant"],
+      "availability": ["database_not_redundant"],
+      "security": ["missing_auth"]
+    }
+  },
+  {
+    "id": "marketplace-aws",
+    "complexity": "rich",
+    "system_type": "backend",
+    "diagram_file": "marketplace.mmd",
+    "context": "All gRPC calls are synchronous, have 300 ms timeouts, and go through a mesh with mutual TLS, retries, and circuit breakers. Pricing needs stock levels from Inventory, and Inventory needs the current price to value stock. Seller API and Inventory Service both write to Stock Aurora, and each owns its own copy of the reservation rules. Each Aurora cluster has replicas in three zones with automatic failover and tested backups. Shoppers and sellers sign in through Cognito. Pods expose readiness and liveness probes.",
+    "expected": {
+      "design": ["circular_dependency", "shared_database"]
+    },
+    "forbidden": {
+      "design": ["database_not_redundant", "claims_no_queue", "missing_cache"],
+      "security": ["missing_auth", "missing_client_encryption", "exposed_database"],
+      "cost": ["missing_autoscaling", "missing_cache"],
+      "availability": ["database_not_redundant", "missing_load_balancer", "missing_backup"],
+      "resiliency": ["missing_fault_isolation", "claims_no_queue", "missing_health_checks"]
+    }
+  },
+  {
+    "id": "retail-warehouse",
+    "complexity": "rich",
+    "system_type": "data-engineering",
+    "diagram_file": "retail-warehouse.puml",
+    "context": "Every night the jobs reload all history from every source, about 9 TB, although less than 1 percent changes. The Spark cluster has 40 fixed nodes that run all day, but the jobs finish in three hours. Jobs append to Staging Tables, so running a failed job again counts sales twice. Staging is emptied after each run and no raw copy is kept. Store managers query the Web Orders Database during opening hours, which slows checkout. Reports are only needed by 08:00.",
+    "expected": {
+      "design": ["analytics_on_transactional_store", "no_raw_copy"],
+      "cost": ["full_reload", "missing_autoscaling"],
+      "resiliency": ["duplicate_side_effects"]
+    },
+    "forbidden": {
+      "availability": ["missing_multi_region"]
+    }
+  },
+  {
+    "id": "hospital-onprem",
+    "complexity": "rich",
+    "system_type": "on-premise",
+    "diagram_file": "hospital-onprem.dot",
+    "context": "Everything runs in one server room on the main campus. Oracle Primary, Oracle Standby, and Imaging Archive all store their data on the same Storage Array. Moving to the standby takes a database administrator about four hours by hand. Backup tapes stay in the same room and a restore has never been tested. Patient records are used around the clock. Staff sign in through Active Directory, and remote access needs MFA. HL7 messages from the lab analyzers are sent unencrypted. Moving to the cloud is not allowed.",
+    "expected": {
+      "design": ["shared_storage_failure"],
+      "availability": ["shared_storage_failure", "manual_failover", "backup_weakness", "single_site"],
+      "security": ["missing_transit_encryption"]
+    },
+    "forbidden": {
+      "design": ["circular_dependency"],
+      "availability": ["missing_load_balancer"]
+    }
+  },
+  {
+    "id": "fraud-ml",
+    "complexity": "rich",
+    "system_type": "machine-learning",
+    "diagram_file": "fraud-ml.mmd",
+    "context": "The Java feature code and the SQL feature jobs were written by different teams, and their results differ for about 4 percent of cards. Training overwrites current-model.bin and the scoring replicas load it at once, with no evaluation step and no older version kept. The GPU node pool has eight nodes running all week, and training takes six hours each Sunday. If scoring takes over 80 ms, the Authorization API uses simple limits instead. Services sign in to each other with mutual TLS.",
+    "expected": {
+      "design": ["training_serving_skew", "no_model_rollback"],
+      "cost": ["missing_autoscaling"]
+    },
+    "forbidden": {
+      "design": ["circular_dependency", "claims_no_queue"],
+      "security": ["missing_transit_encryption"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "coding-agent",
+    "complexity": "rich",
+    "system_type": "agentic-ai",
+    "diagram_file": "coding-agent.mmd",
+    "context": "The control loop runs until the model says it is done; there is no step, time, or spending limit. The Shell tool runs any command as root on a build host that all teams share. The Deploy tool releases to production as soon as the model calls it, with no human approval. Text from public websites goes straight into the model context. Run state is saved to the Session database after every step, so a run can resume. The Planner and Reviewer agents use the largest model for every call. Developers sign in with company SSO.",
+    "expected": {
+      "design": ["unbounded_agent_loop", "no_human_approval"],
+      "security": ["unsandboxed_tools", "prompt_injection"],
+      "cost": ["unbounded_agent_loop"],
+      "resiliency": ["unbounded_agent_loop"]
+    },
+    "forbidden": {
+      "design": ["circular_dependency"],
+      "security": ["missing_auth"],
+      "availability": ["single_model_provider"]
+    }
+  },
+  {
+    "id": "video-platform-image",
+    "complexity": "rich",
+    "system_type": "backend",
+    "image_file": "video-platform.png",
+    "context": "Either region can carry all traffic, and failover is tested monthly. Each Metadata Database has a standby in a second zone, and backups are restored every week as a test. All traffic uses TLS. Data is encrypted at rest and databases sit in private subnets. Calls have timeouts, limited retries, and circuit breakers. Services expose health checks. Transcode jobs can safely run twice. The Identity Provider runs in both regions.",
+    "forbidden": {
+      "design": ["database_not_redundant", "claims_no_queue", "missing_cache", "circular_dependency"],
+      "security": ["missing_auth", "missing_transit_encryption", "exposed_database"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region", "missing_backup"],
+      "resiliency": ["missing_fault_isolation", "claims_no_queue", "missing_health_checks"]
+    }
+  },
+  {
+    "id": "azure-secure-web-image",
+    "complexity": "moderate",
+    "system_type": "hybrid",
+    "image_file": "fully-managed-secure-apps.png",
+    "forbidden": {
+      "security": ["exposed_database"],
+      "availability": ["missing_load_balancer"]
+    }
+  },
+  {
+    "id": "aws-three-tier-image",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "image_file": "web-application-architecture.png",
+    "forbidden": {
+      "design": ["database_not_redundant", "missing_cache"],
+      "security": ["exposed_database", "missing_client_encryption"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "database_not_redundant", "single_zone"]
+    }
+  },
+  {
+    "id": "aws-email-responder-image",
+    "complexity": "rich",
+    "system_type": "machine-learning",
+    "image_file": "ai-ml-intelligent-email-responder.png",
+    "forbidden": {
+      "design": ["claims_no_queue", "analytics_on_transactional_store"],
+      "cost": ["missing_autoscaling"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "uber-offline-data-image",
+    "complexity": "moderate",
+    "system_type": "data-engineering",
+    "image_file": "Ubers-Offline-Data-Processing.png",
+    "forbidden": {
+      "design": ["analytics_on_transactional_store", "circular_dependency"]
+    }
+  },
+  {
+    "id": "uber-chat-image",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "image_file": "uber-chat-panel.png",
+    "expected": {
+      "security": ["missing_auth"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "aws-bank-payments-image",
+    "complexity": "rich",
+    "system_type": "hybrid",
+    "image_file": "aws-payment-system-interface-moderization.png",
+    "context": "All six services (payment, balance, account, SMS, onboarding, and merchant) read and write the same tables in Amazon RDS.",
+    "expected": {
+      "design": ["shared_database"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["missing_load_balancer", "database_not_redundant", "single_zone"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "c4-level1-context-image",
+    "complexity": "simple",
+    "system_type": "backend",
+    "image_file": "level1-c4.png",
+    "forbidden": {
+      "design": ["database_not_redundant", "shared_database", "missing_cache", "circular_dependency"],
+      "cost": ["missing_cache", "missing_autoscaling"],
+      "availability": ["database_not_redundant", "missing_load_balancer"]
+    }
+  },
+  {
+    "id": "c4-level2-container-image",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "image_file": "level2-c4.png",
+    "expected": {
+      "design": ["shared_database"],
+      "security": ["missing_encryption"]
+    },
+    "forbidden": {
+      "design": ["claims_no_queue", "missing_cache", "circular_dependency"],
+      "security": ["missing_client_encryption"],
+      "cost": ["missing_cache"],
+      "resiliency": ["claims_no_queue"]
+    }
+  },
+  {
+    "id": "c4-level3-component-image",
+    "complexity": "moderate",
+    "system_type": "backend",
+    "image_file": "level3-c4.png",
+    "forbidden": {
+      "design": ["claims_no_queue", "circular_dependency"],
+      "resiliency": ["claims_no_queue"]
     }
   }
 ]

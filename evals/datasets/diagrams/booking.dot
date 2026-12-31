@@ -1,0 +1,24 @@
+digraph booking {
+  rankdir=LR;
+  node [shape=box];
+  web [label="Web App"];
+  gw [label="API Gateway"];
+  cognito [label="Cognito"];
+  courses [label="Course Service"];
+  booking [label="Booking Service"];
+  redis [label="Redis", shape=cylinder];
+  db [label="PostgreSQL", shape=cylinder];
+  pay [label="Payment Provider"];
+  queue [label="Booking Queue"];
+  email [label="Email Worker"];
+  web -> gw [label="HTTPS"];
+  gw -> cognito;
+  gw -> courses;
+  gw -> booking;
+  courses -> redis;
+  courses -> db;
+  booking -> db;
+  booking -> pay;
+  booking -> queue;
+  queue -> email;
+}

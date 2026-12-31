@@ -1,0 +1,334 @@
+[
+  {
+    "id": "SEC-01",
+    "title": "Authentication",
+    "check": "Users, services, and administrators prove who they are before reaching anything that needs it, through a central identity provider where one fits. If people use the system under their own accounts, the design should show where they sign in.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC02-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec02.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/identity-access"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement zero trust",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-zero-trust"
+      }
+    ]
+  },
+  {
+    "id": "SEC-02",
+    "title": "Least privilege",
+    "check": "Access is limited per user, tenant, or service. Look for one component trusted with everything and for writes open to any caller.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC03-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec03.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/identity-access"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement zero trust",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-zero-trust"
+      }
+    ]
+  },
+  {
+    "id": "SEC-03",
+    "title": "Network exposure",
+    "check": "Data stores, admin tools, and internal services cannot be reached from public networks. Look for routes that bypass the gateway.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC05-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:06",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/networking"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement zero trust",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-zero-trust"
+      }
+    ]
+  },
+  {
+    "id": "SEC-04",
+    "title": "Segmentation",
+    "check": "Components sit in separate network layers, so one breach does not reach everything.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC05-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:04",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/segmentation"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement security by design",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-security-by-design"
+      }
+    ]
+  },
+  {
+    "id": "SEC-05",
+    "title": "Encryption in transit",
+    "check": "Traffic is encrypted, first across public or untrusted networks and then internally. Plain HTTP between internal services falls short unless a service mesh or mutual TLS covers it.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC09-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec09.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement security by design",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-security-by-design"
+      }
+    ]
+  },
+  {
+    "id": "SEC-06",
+    "title": "Encryption at rest",
+    "check": "Sensitive stores and their backups are encrypted.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC08-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec08.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "REL09-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement security by design",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-security-by-design"
+      }
+    ]
+  },
+  {
+    "id": "SEC-07",
+    "title": "Secrets",
+    "check": "Credentials are kept in a secret store and are short-lived where possible. Look for keys held in clients or shared by many users or devices.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC02-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec02.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "SEC02-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec02.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:09",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/checklist"
+      }
+    ]
+  },
+  {
+    "id": "SEC-08",
+    "title": "Sensitive data handling",
+    "check": "Protection matches how sensitive the data is. Look for personal data copied or shared more widely than its purpose needs.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC07-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec07.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:03",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/checklist"
+      }
+    ]
+  },
+  {
+    "id": "SEC-09",
+    "title": "Edge protection and audit",
+    "check": "Public entry points filter and limit abusive traffic, and sensitive actions leave a trail.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC05-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:06",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/networking"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:10",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Implement zero trust",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/implement-zero-trust"
+      }
+    ]
+  },
+  {
+    "id": "SEC-20",
+    "title": "Untrusted clients",
+    "check": "Trust in client-side checks, or direct access from the client to a data store.",
+    "applies_to": "Web or mobile",
+    "sources": []
+  },
+  {
+    "id": "SEC-21",
+    "title": "Data and model supply",
+    "check": "Broad access to raw data, sensitive data copied into analytics or training sets, untrusted data or model sources.",
+    "applies_to": "Data or ML pipeline",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC08-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec08.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Security",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/security"
+      }
+    ]
+  },
+  {
+    "id": "SEC-22",
+    "title": "Prompt injection",
+    "check": "Untrusted text, such as web pages, documents, or user input, reaching a model that can act.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTSEC08-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec08.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Use AI securely and responsibly",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/use-ai-securely-and-responsibly"
+      }
+    ]
+  },
+  {
+    "id": "SEC-23",
+    "title": "Agent permissions",
+    "check": "Agents and tools with more access than the task or user has, no identity separate from the user's, unsandboxed code execution.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTSEC03-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec03.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "AGENTSEC03-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec03.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Cost optimization",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/cost-optimization"
+      }
+    ]
+  },
+  {
+    "id": "SEC-24",
+    "title": "Model output and retrieval",
+    "check": "Retrieval that ignores document permissions, or model output that is run, stored, or shown without checks.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTSEC08-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec08.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Use AI securely and responsibly",
+        "url": "https://docs.cloud.google.com/architecture/framework/security/use-ai-securely-and-responsibly"
+      }
+    ]
+  },
+  {
+    "id": "SEC-25",
+    "title": "Approval of critical actions",
+    "check": "High-risk or irreversible agent actions with no human approval.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTSEC04-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentsec04.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  },
+  {
+    "id": "SEC-26",
+    "title": "Site network",
+    "check": "A flat internal network, an unprotected link between sites, open remote administration.",
+    "applies_to": "On-premise or hybrid",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "SEC05-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/sec05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "SE:04",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/security/segmentation"
+      }
+    ]
+  }
+]

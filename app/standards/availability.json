@@ -1,0 +1,229 @@
+[
+  {
+    "id": "AVL-01",
+    "title": "Redundancy",
+    "check": "Critical components have more than one instance, and the copies do not share a host, rack, zone, or power source.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL10-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Build highly available systems through resource redundancy",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/build-highly-available-systems"
+      }
+    ]
+  },
+  {
+    "id": "AVL-02",
+    "title": "Traffic routing",
+    "check": "Something spreads traffic and stops sending it to failed instances. Managed and serverless entry points often do this already.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL11-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "PERF04-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf04.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Build highly available systems through resource redundancy",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/build-highly-available-systems"
+      }
+    ]
+  },
+  {
+    "id": "AVL-03",
+    "title": "Data store failover",
+    "check": "A replica exists and something promotes it. A read replica alone is not failover. Look for manual steps that make an outage long.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL11-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Build highly available systems through resource redundancy",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/build-highly-available-systems"
+      }
+    ]
+  },
+  {
+    "id": "AVL-04",
+    "title": "Backup and restore",
+    "check": "Data can be recovered after loss or corruption, from tested copies kept apart from production. Replication is not a backup.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL09-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "REL09-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "REL09-BP05",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel09.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Perform testing for recovery from data loss",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/perform-testing-for-recovery-from-data-loss"
+      }
+    ]
+  },
+  {
+    "id": "AVL-05",
+    "title": "Site or region loss",
+    "check": "A recovery path exists that matches the stated importance and recovery targets. Do not expect several regions for an internal, batch, or low-stakes system.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL13-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "REL13-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel13.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:09",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/disaster-recovery"
+      }
+    ]
+  },
+  {
+    "id": "AVL-06",
+    "title": "Shared dependencies",
+    "check": "Identity, DNS, queues, caches, networks, and third-party APIs that every flow needs are not single points of failure.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "Azure",
+        "ref": "RE:03",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/checklist"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      }
+    ]
+  },
+  {
+    "id": "AVL-07",
+    "title": "Room to absorb a loss",
+    "check": "The remaining instances, zones, or sites can carry the load when one is lost, if capacity is described.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL11-BP05",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      }
+    ]
+  },
+  {
+    "id": "AVL-20",
+    "title": "Missed runs",
+    "check": "A single scheduler, or no way to rerun a missed job. Judge by missed deadlines, not uptime.",
+    "applies_to": "Data or batch pipeline",
+    "sources": []
+  },
+  {
+    "id": "AVL-21",
+    "title": "Model and index availability",
+    "check": "One model endpoint or provider with no alternative, or a vector or feature store as a single point of failure.",
+    "applies_to": "ML system or LLM app",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTREL04-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentrel04.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  },
+  {
+    "id": "AVL-22",
+    "title": "Durable agent state",
+    "check": "Run or session state kept only in one process.",
+    "applies_to": "Agent or long-running work",
+    "sources": [
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      }
+    ]
+  },
+  {
+    "id": "AVL-23",
+    "title": "Site concentration",
+    "check": "One data center, shared storage, manual failover, or a single link between sites.",
+    "applies_to": "On-premise or hybrid",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL10-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:05",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/redundancy"
+      }
+    ]
+  }
+]

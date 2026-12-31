@@ -1,0 +1,19 @@
+C4Component
+  title Component View: E-Commerce Platform - Order Service
+  System_Boundary(platform, "E-Commerce Platform") {
+    Container(gateway, "API Gateway", "Node.js/Express", "Single entry point for all client requests. Handles routing, rate limiting, and authentication.")
+    Container_Boundary(orders, "Order Service") {
+      Component(controller, "Order Controller", "Express Router", "REST API endpoints for order operations")
+      Component(processor, "Order Processor", "Custom", "Business logic for order processing")
+      Component(repository, "Order Repository", "pg", "Data access layer for order data")
+      Component(publisher, "Message Publisher", "amqplib", "Publishes order events to message queue")
+    }
+    ContainerDb(postgres, "PostgreSQL Database", "PostgreSQL 15", "Stores user and order data")
+    ContainerQueue(rabbit, "RabbitMQ", "RabbitMQ 3", "Message broker for async communication")
+  }
+  Rel(gateway, controller, "Routes requests")
+  Rel(controller, processor, "Processes orders")
+  Rel(processor, repository, "Persists orders")
+  Rel(processor, publisher, "Publishes events")
+  Rel(repository, postgres, "SQL queries")
+  Rel(publisher, rabbit, "Publishes messages")

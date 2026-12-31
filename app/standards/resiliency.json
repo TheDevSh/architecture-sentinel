@@ -1,0 +1,245 @@
+[
+  {
+    "id": "RES-01",
+    "title": "Timeouts and limited retries",
+    "check": "Every call between components has a timeout, and retries are limited with backoff.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL05-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "REL05-BP05",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      }
+    ]
+  },
+  {
+    "id": "RES-02",
+    "title": "Asynchronous work",
+    "check": "Users do not wait on work that could finish later. Look for long chains where any link fails the whole request.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Promote modular design",
+        "url": "https://docs.cloud.google.com/architecture/framework/performance-optimization/promote-modular-design"
+      }
+    ]
+  },
+  {
+    "id": "RES-03",
+    "title": "Safe repeats",
+    "check": "Repeating a request or message does not repeat its effect, such as charging twice.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      }
+    ]
+  },
+  {
+    "id": "RES-04",
+    "title": "Overload protection",
+    "check": "Bursts are buffered, limited, or shed early. Look for a fast producer feeding a slow consumer.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL05-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "REL05-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Design for graceful degradation",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/graceful-degradation"
+      }
+    ]
+  },
+  {
+    "id": "RES-05",
+    "title": "Graceful degradation",
+    "check": "The core flow survives losing an optional dependency.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL05-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel05.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Design for graceful degradation",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/graceful-degradation"
+      }
+    ]
+  },
+  {
+    "id": "RES-06",
+    "title": "Failure detection",
+    "check": "Health checks exist for services that something restarts or routes to, and monitoring covers more than the front end.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL11-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel11.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:10",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/checklist"
+      },
+      {
+        "framework": "Azure",
+        "ref": "OE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/operational-excellence/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Build highly available systems through resource redundancy",
+        "url": "https://docs.cloud.google.com/architecture/framework/reliability/build-highly-available-systems"
+      }
+    ]
+  },
+  {
+    "id": "RES-07",
+    "title": "Contained failures",
+    "check": "Circuit breakers, bulkheads, or partitions stop one failure from spreading.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL10-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel10.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      }
+    ]
+  },
+  {
+    "id": "RES-08",
+    "title": "Failed messages",
+    "check": "Messages that cannot be processed go somewhere visible, such as a dead-letter queue.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      }
+    ]
+  },
+  {
+    "id": "RES-20",
+    "title": "Lost connections",
+    "check": "Local queues while offline, and conflicts when syncing.",
+    "applies_to": "Mobile or edge",
+    "sources": []
+  },
+  {
+    "id": "RES-21",
+    "title": "Consumer trouble",
+    "check": "Poison messages, duplicates, a consumer that falls behind.",
+    "applies_to": "Event-driven",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "REL04-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/rel04.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      }
+    ]
+  },
+  {
+    "id": "RES-22",
+    "title": "Pipeline recovery",
+    "check": "Resuming from a checkpoint, partial output, bad input records.",
+    "applies_to": "Data pipeline",
+    "sources": [
+      {
+        "framework": "Azure",
+        "ref": "RE:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/reliability/self-preservation"
+      }
+    ]
+  },
+  {
+    "id": "RES-23",
+    "title": "Model and tool failures",
+    "check": "Slow or rate-limited model calls, invalid model output, or failed tool calls with no fallback.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTREL04-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentrel04.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/reliability"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  },
+  {
+    "id": "RES-24",
+    "title": "Bounded, resumable runs",
+    "check": "Loops with no stop condition, no way to resume a run, or agent actions that are unsafe to repeat.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTREL06-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentrel06.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  }
+]

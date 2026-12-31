@@ -1,0 +1,84 @@
+flowchart TB
+  Banks[banks]
+  Users[users]
+  Authority[payment authority]
+  subgraph BankDataCenter["bank data center"]
+    ReqGw[request gateway]
+    HSM[HSM]
+    Core[(core banking system)]
+    AnalyticDb[(analytic systems)]
+  end
+  WAF[AWS WAF]
+  subgraph EdgeVPC["VPC (API)"]
+    Api[Amazon API Gateway]
+    Endpoint[endpoint]
+    Serverless[serverless]
+  end
+  Lambda[AWS Lambda]
+  Authz[authorization]
+  NLB[NLB]
+  DX[AWS Direct Connect]
+  TGW[AWS Transit Gateway]
+  IAM[AWS IAM]
+  KMS[AWS KMS]
+  ECR[Amazon ECR]
+  Phone[SMS]
+  subgraph AppVPC["VPC (application)"]
+    ALB[ALB]
+    MSK[[Amazon MSK]]
+    Cache[(ElastiCache)]
+    OpenSearch[OpenSearch Service]
+    CloudWatch[CloudWatch]
+    subgraph AmazonEKS["Amazon EKS"]
+      Ingress[ingress]
+      Egress[egress]
+      Scaling["Amazon Elastic Compute Cloud Auto Scaling"]
+      Volume[(volume)]
+      subgraph ZoneA["Availability Zone"]
+        PayA[payment]
+        BalA[balance]
+        AccA[Account]
+        SmsA["short message service"]
+        OnbA[onboarding]
+        MerA[merchant]
+      end
+      subgraph ZoneB["Availability Zone"]
+        PayB[payment]
+        BalB[balance]
+        AccB[Account]
+        SmsB[SMS]
+        OnbB[onboarding]
+        MerB[merchant]
+      end
+    end
+    Primary[(Amazon RDS)]
+    Standby[(standby)]
+    Replica[(replica)]
+  end
+  %% An unnamed computer reaches AWS WAF through an unnamed cloud. SMS goes to a phone.
+  %% Amazon RDS is the primary; standby and replica are also RDS.
+  Banks & Users --> Authority
+  Authority --> BankDataCenter
+  BankDataCenter <--> DX
+  DX <--> TGW
+  TGW <--> ALB
+  WAF --> Api
+  Api --> Endpoint
+  Api --> Lambda
+  Endpoint --> Serverless
+  Serverless --> NLB
+  NLB --> ALB
+  ALB --> Ingress
+  Ingress --> ZoneB
+  ECR --> AmazonEKS
+  PayA --> MSK
+  MSK --> ZoneA
+  SmsA -->|SMS| Phone
+  AccB --> Egress
+  Egress --> TGW
+  AmazonEKS --> OpenSearch & CloudWatch
+  ZoneA --> Cache
+  ZoneB --> Primary
+  Primary --> Standby
+  Primary --> Replica
+  Replica --> TGW

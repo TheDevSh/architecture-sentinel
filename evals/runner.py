@@ -4,17 +4,18 @@ from contextlib import contextmanager
 
 from app import config
 from app.agents.orchestrator import ReviewOrchestrator
-from app.models.design_review import DesignReviewRequest, DesignReviewResponse
-from app.models.validation import ReviewDepth
+from app.models.design_review import DesignReviewResponse
+from app.models.validation import Provider, ReviewDepth
 from app.services.review_prep import to_agent_request
 from app.validators.pipeline import DiagramValidationPipeline
-from evals.judge import judge_depth_for, judge_findings
+from evals.image_reading import grade_image_reading
+from evals.judge import JUDGE_DEPTH, judge_findings, judge_provider_for
 from evals.models import (
     AgentName,
     AgentResult,
     EvalReport,
+    ImageReading,
     ReviewCase,
-    ReviewInput,
     ValidationCase,
     ValidationResult,
 )
@@ -29,18 +30,12 @@ MAX_PARALLEL_JUDGE_CALLS = 8
 @contextmanager
 def _llm_mode(enabled: bool) -> Iterator[None]:
     """Override .env so rules mode can never make a paid provider call."""
-    previous = config.USE_LLM_REIVEWS
-    config.USE_LLM_REIVEWS = enabled
+    previous = config.USE_LLM_REVIEWS
+    config.USE_LLM_REVIEWS = enabled
     try:
         yield
     finally:
-        config.USE_LLM_REIVEWS = previous
-
-
-def _model_name(depth: ReviewDepth) -> str:
-    if depth == "deep":
-        return config.ANTHROPIC_MODEL_DEEP
-    return config.OPENAI_MODELS_BY_DEPTH[depth]
+        config.USE_LLM_REVIEWS = previous
 
 
 def run_evals(
@@ -49,6 +44,7 @@ def run_evals(
     depth: ReviewDepth = "standard",
     live: bool = False,
     judge: bool = False,
+    provider: Provider = "openai",
 ) -> EvalReport:
     if judge and not live:
         raise ValueError("The judge needs a live run.")
@@ -56,26 +52,29 @@ def run_evals(
     orchestrator = ReviewOrchestrator()
     reviews: list[AgentResult] = []
     rejected: list[str] = []
+    readings: list[ImageReading] = []
 
     with _llm_mode(live):
-        if live and not config.llm_enabled(depth):
-            raise RuntimeError(f"No provider key is set for review depth '{depth}'.")
+        if live:
+            _require_key(provider, "the reviews")
         if judge:
-            _require_judge_key(depth)
+            _require_key(judge_provider_for(provider), "the judge")
 
         # map() keeps dataset order, so reports stay comparable between runs.
         with ThreadPoolExecutor(MAX_PARALLEL_CASES) as pool:
             validation = list(
                 pool.map(
-                    lambda case: _run_validation_case(pipeline, case, depth, live),
+                    lambda case: _run_validation_case(pipeline, case, depth, provider, live),
                     validation_cases,
                 )
             )
             graded = pool.map(
-                lambda case: _run_review_case(pipeline, orchestrator, case, depth, live),
+                lambda case: _run_review_case(pipeline, orchestrator, case, depth, provider, live),
                 review_cases,
             )
-            for case, results in zip(review_cases, graded, strict=True):
+            for case, (results, reading) in zip(review_cases, graded, strict=True):
+                if reading is not None:
+                    readings.append(reading)
                 if results is None:
                     rejected.append(case.id)
                 else:
@@ -84,41 +83,38 @@ def run_evals(
     report = EvalReport(
         mode="live" if live else "rules",
         review_depth=depth,
-        model=_model_name(depth) if live else None,
+        provider=provider,
+        model=config.model_for(provider, depth) if live else None,
         validation=validation,
         reviews=reviews,
         rejected_review_cases=rejected,
-        review_inputs=[
-            ReviewInput(id=c.id, diagram_text=c.diagram_text, context=c.context)
-            for c in review_cases
-        ],
+        image_readings=readings,
+        review_inputs=[case.to_review_input() for case in review_cases],
     )
     return judge_report(report) if judge else report
 
 
-def _require_judge_key(review_depth: ReviewDepth) -> None:
-    judge_depth = judge_depth_for(review_depth)
-    if not config.llm_enabled(judge_depth):
-        raise RuntimeError(
-            f"No provider key is set for the judge ({_model_name(judge_depth)})."
-        )
+def _require_key(provider: Provider, user: str) -> None:
+    if not config.has_key(provider):
+        name = config.PROVIDER_NAMES[provider]
+        raise RuntimeError(f"No provider key is set for {name}, which {user} would use.")
 
 
 def judge_report(report: EvalReport) -> EvalReport:
     """Return a copy of the report with fresh verdicts; reviews are not rerun."""
-    judge_depth = judge_depth_for(report.review_depth)
+    judge_provider = judge_provider_for(report.provider)
     inputs = {item.id: item for item in report.review_inputs}
     missing = sorted({r.case_id for r in report.reviews} - inputs.keys())
     if missing:
         raise RuntimeError(f"The report has no input for: {', '.join(missing)}.")
 
     judged_report = report.model_copy(deep=True)
-    judged_report.judge_model = _model_name(judge_depth)
+    judged_report.judge_model = config.model_for(judge_provider, JUDGE_DEPTH)
     with _llm_mode(True):
-        _require_judge_key(report.review_depth)
+        _require_key(judge_provider, "the judge")
         with ThreadPoolExecutor(MAX_PARALLEL_JUDGE_CALLS) as pool:
             verdicts = pool.map(
-                lambda r: judge_findings(inputs[r.case_id], r.findings, judge_depth),
+                lambda r: judge_findings(inputs[r.case_id], r.findings, judge_provider),
                 judged_report.reviews,
             )
             for result, judged in zip(judged_report.reviews, verdicts, strict=True):
@@ -131,23 +127,15 @@ def _run_validation_case(
     pipeline: DiagramValidationPipeline,
     case: ValidationCase,
     depth: ReviewDepth,
+    provider: Provider,
     live: bool,
 ) -> ValidationResult:
-    result = pipeline.prepare(
-        DesignReviewRequest(
-            diagram_text=case.diagram_text,
-            review_depth=depth,
-            use_llm_validator=live,
-        )
-    ).validation
+    prepared = pipeline.prepare(case.to_request(depth, provider))
     return ValidationResult(
         case_id=case.id,
         should_accept=case.should_accept,
-        accepted=result.is_valid,
-        llm_fallback=any(
-            reason.startswith("LLM validator requested but unavailable")
-            for reason in result.reasons
-        ),
+        accepted=prepared.validation.is_valid,
+        llm_fallback=prepared.ai_error is not None,
     )
 
 
@@ -156,24 +144,22 @@ def _run_review_case(
     orchestrator: ReviewOrchestrator,
     case: ReviewCase,
     depth: ReviewDepth,
+    provider: Provider,
     live: bool,
-) -> list[AgentResult] | None:
+) -> tuple[list[AgentResult] | None, ImageReading | None]:
     """Return one result per specialist, or None if the gate rejected the case."""
     prepared = pipeline.prepare(
-        DesignReviewRequest(
-            diagram_text=case.diagram_text,
-            context=case.context,
-            review_depth=depth,
-            use_llm_validator=False,
-        )
+        case.to_request(depth, provider, context=case.context)
     )
+    reading = grade_image_reading(case, prepared.diagram_text)
     if not prepared.validation.is_valid:
-        return None
+        return None, reading
     response = orchestrator.review(to_agent_request(prepared), prepared)
-    return [
+    results = [
         grade_agent(case, agent, result, live)
         for agent, result in response.agent_results.items()
     ]
+    return results, reading
 
 
 def grade_agent(
@@ -203,6 +189,6 @@ def grade_agent(
             if not any(matches_topic(issue, t) for t in [*expected, *forbidden])
         ],
         findings=result.findings,
-        # Agents degrade to rules silently; the summary prefix is the only signal.
+        # A failed call is "not assessed"; the summary prefix shows that.
         llm_fallback=live and not result.summary.startswith("LLM "),
     )

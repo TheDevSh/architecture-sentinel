@@ -1,0 +1,25 @@
+C4Container
+  title Container View: E-Commerce Platform
+  Person(customer, "Customer", "A customer who browses and purchases products")
+  Person_Ext(admin, "Admin", "An administrator who manages products and orders")
+  System_Boundary(platform, "E-Commerce Platform") {
+    Container(gateway, "API Gateway", "Node.js/Express", "Single entry point for all client requests. Handles routing, rate limiting, and authentication.")
+    Container(orders, "Order Service", "Node.js/Express", "Handles order creation, processing, and history")
+    Container(users, "User Service", "Node.js/Express", "Manages user accounts, authentication, and profiles")
+    Container(notifications, "Notification Service", "Node.js", "Sends notifications for order events")
+    ContainerQueue(rabbit, "RabbitMQ", "RabbitMQ 3", "Message broker for async communication")
+    ContainerDb(redis, "Redis Cache", "Redis 7", "Caches sessions and hot data")
+    ContainerDb(postgres, "PostgreSQL Database", "PostgreSQL 15", "Stores user and order data")
+  }
+  System_Ext(email, "Email Provider", "Sends transactional emails (SendGrid)")
+  Rel(customer, gateway, "Makes API requests", "HTTPS/JSON")
+  Rel(admin, gateway, "Makes API requests", "HTTPS/JSON")
+  Rel(gateway, orders, "Routes order requests", "HTTP/JSON")
+  Rel(gateway, users, "Routes user requests", "HTTP/JSON")
+  Rel(orders, users, "Validates users", "HTTP/JSON")
+  Rel(orders, postgres, "Reads/writes order data", "TCP/SQL")
+  Rel(orders, rabbit, "Publishes order events", "AMQP")
+  Rel(notifications, rabbit, "Consumes order events", "AMQP")
+  Rel(notifications, email, "Sends emails", "SMTP")
+  Rel(users, redis, "Caches sessions", "TCP/Redis Protocol")
+  Rel(users, postgres, "Reads/writes user data", "TCP/SQL")

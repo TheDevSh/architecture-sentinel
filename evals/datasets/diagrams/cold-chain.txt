@@ -1,0 +1,7 @@
+Temperature Sensors -> Warehouse Edge Box -> Mosquitto Broker
+Truck Sensors -> Mosquitto Broker
+Mosquitto Broker -> Ingest Service -> TimescaleDB
+Ingest Service -> Alert Service -> SMS Provider
+TimescaleDB -> Grafana
+Operators -> Grafana
+Update Server -> Warehouse Edge Box

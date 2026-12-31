@@ -1,0 +1,6 @@
+Web App -> API Gateway -> Cognito
+API Gateway -> Course Service -> Redis
+Course Service -> PostgreSQL
+API Gateway -> Booking Service -> PostgreSQL
+Booking Service -> Payment Provider
+Booking Service -> Booking Queue -> Email Worker

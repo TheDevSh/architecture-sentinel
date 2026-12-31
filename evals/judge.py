@@ -1,13 +1,12 @@
 """Optional LLM judge: is each finding supported by the diagram or context?"""
 
 import logging
-from typing import Literal
 
 from langchain_core.prompts import ChatPromptTemplate
 from pydantic import BaseModel
 
 from app.models.design_review import DesignFinding, DesignReviewRequest
-from app.models.validation import ReviewDepth
+from app.models.validation import Provider, ReviewDepth
 from app.services.llm import invoke_diagram_prompt
 from evals.models import JudgedFinding, ReviewInput, Verdict
 
@@ -62,13 +61,16 @@ class JudgeOutput(BaseModel):
     verdicts: list[FindingVerdict]
 
 
-def judge_depth_for(review_depth: ReviewDepth) -> Literal["standard", "deep"]:
-    """Pick the other provider's model so no model grades its own findings."""
-    return "standard" if review_depth == "deep" else "deep"
+JUDGE_DEPTH: ReviewDepth = "standard"
+
+
+def judge_provider_for(provider: Provider) -> Provider:
+    """Pick the other provider so no model grades its own findings."""
+    return "openai" if provider == "anthropic" else "anthropic"
 
 
 def judge_findings(
-    case: ReviewInput, findings: list[DesignFinding], judge_depth: ReviewDepth
+    case: ReviewInput, findings: list[DesignFinding], judge_provider: Provider
 ) -> list[JudgedFinding] | None:
     """Return one verdict per finding, or None if the judge failed."""
     if not findings:
@@ -79,7 +81,10 @@ def judge_findings(
         for number, finding in enumerate(findings, start=1)
     )
     request = DesignReviewRequest(
-        diagram_text=case.diagram_text, context=case.context, review_depth=judge_depth
+        diagram_text=case.diagram_text,
+        context=case.context,
+        review_depth=JUDGE_DEPTH,
+        provider=judge_provider,
     )
     try:
         output = invoke_diagram_prompt(

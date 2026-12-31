@@ -1,0 +1,4 @@
+CRM Export -> CSV Files -> Jupyter Notebook -> Churn Model File
+Billing Database -> CSV Files
+Churn Model File -> Scoring Script -> Results Spreadsheet
+Results Spreadsheet -> Retention Team

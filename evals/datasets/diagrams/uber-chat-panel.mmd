@@ -1,0 +1,33 @@
+flowchart LR
+  Customer[Customer]
+  Agents[Agents]
+  Managers[Work Force Managers]
+  Channel[Chat Channel Manager]
+  Contact[Contact Service]
+  Router[Router]
+  Insight[Insight]
+  Matches[[Kafka]]
+  AgentStates[[Kafka]]
+  Heartbeat[[Kafka]]
+  DbEvents[[Kafka]]
+  GQL[GQL Subscription Service]
+  FrontEnd[Front End]
+  AgentState[Agent State Service]
+  Services[Multiple Services]
+  Customer -->|Creates chat contact| Channel
+  Channel -->|Contact is created/updated| Contact
+  Channel -->|Contact is added for Routing| Router
+  Router --> Insight
+  Router -->|Push matched Agent and Contact| Matches
+  Matches --> GQL
+  AgentState --> AgentStates
+  AgentStates --> GQL
+  GQL <-->|Web socket connection| FrontEnd
+  Agents --> FrontEnd
+  FrontEnd --> Channel
+  FrontEnd --> Services
+  FrontEnd --> AgentState
+  Router --> Heartbeat
+  Heartbeat -->|Trigger the agentstate correction flow via Heartbeat| AgentState
+  AgentState -->|DBEvents for State Update| DbEvents
+  DbEvents -->|Consumption for Routing| Router

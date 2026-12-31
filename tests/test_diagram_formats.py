@@ -96,7 +96,7 @@ class RuleBasedFormatGateTests(unittest.TestCase):
 
     def test_pipeline_accepts_existing_arrow_example(self) -> None:
         prepared = self.pipeline.prepare(
-            DesignReviewRequest(diagram_text=ARROW, use_llm_validator=False)
+            DesignReviewRequest(diagram_text=ARROW)
         )
         self.assertTrue(prepared.validation.is_valid, prepared.validation.reasons)
         self.assertEqual(prepared.validation.detected_format, "arrow")

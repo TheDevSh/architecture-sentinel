@@ -35,7 +35,7 @@ Update `README.md` when applicable drift appears in:
 
 - Repo structure or run commands
 - The Flow Mermaid diagram and the short notes under it
-- LLM setup, including `USE_LLM_REIVEWS`, API key requirements, and OCR fallback
+- LLM setup, including `USE_LLM_REVIEWS`, API key requirements, and OCR fallback
 - Validation gate steps
 - UI capabilities
 - API examples, endpoints, or `review_depth` notes

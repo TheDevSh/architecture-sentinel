@@ -1,8 +1,5 @@
-from pydantic import BaseModel
-
-from app.models.design_review import DesignFinding
+from app.models.agent_review import AgentLLMOutput
 
 
-class CostAgentLLMOutput(BaseModel):
-    summary: str
-    findings: list[DesignFinding]
+class CostAgentLLMOutput(AgentLLMOutput):
+    pass

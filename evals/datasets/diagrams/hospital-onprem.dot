@@ -1,0 +1,49 @@
+digraph hospital {
+  rankdir=TB;
+  graph [label="Hospital records, main campus", fontname="Helvetica"];
+  node [shape=box, style=rounded];
+
+  subgraph cluster_clients {
+    label="Wards";
+    nurse [label="Nurse Workstations"];
+    doctor [label="Doctor Tablets"];
+    lab [label="Lab Analyzers"];
+  }
+  subgraph cluster_dmz {
+    label="DMZ";
+    vpn [label="Remote Access VPN with MFA"];
+    portal [label="Patient Portal"];
+  }
+  subgraph cluster_app {
+    label="Application network";
+    f5a [label="F5 Load Balancer A"];
+    f5b [label="F5 Load Balancer B"];
+    ehr1 [label="EHR App Server 1"];
+    ehr2 [label="EHR App Server 2"];
+    ehr3 [label="EHR App Server 3"];
+    hl7 [label="HL7 Interface Engine"];
+    ad [label="Active Directory pair"];
+  }
+  subgraph cluster_data {
+    label="Data network, firewalled";
+    ora [label="Oracle Primary", shape=cylinder];
+    orastby [label="Oracle Standby", shape=cylinder];
+    san [label="Storage Array", shape=cylinder];
+    tape [label="Tape Library"];
+    pacs [label="Imaging Archive", shape=cylinder];
+  }
+
+  nurse -> f5a; doctor -> f5a; nurse -> f5b; doctor -> f5b;
+  vpn -> f5a; portal -> f5a;
+  lab -> hl7 [label="HL7 over MLLP"];
+  f5a -> ehr1; f5a -> ehr2; f5a -> ehr3;
+  f5b -> ehr1; f5b -> ehr2; f5b -> ehr3;
+  ehr1 -> ad; ehr2 -> ad; ehr3 -> ad;
+  ehr1 -> ora; ehr2 -> ora; ehr3 -> ora;
+  hl7 -> ora;
+  ora -> orastby [label="Data Guard"];
+  ora -> san; orastby -> san;
+  pacs -> san;
+  ehr1 -> pacs; ehr2 -> pacs; ehr3 -> pacs;
+  ora -> tape [label="nightly backup"];
+}

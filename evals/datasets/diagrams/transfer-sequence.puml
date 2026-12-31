@@ -1,0 +1,25 @@
+@startuml
+actor Customer
+participant "Banking App" as app
+participant "Transfer API" as api
+participant "Fraud Service" as fraud
+participant "Ledger Service" as ledger
+database "Ledger Database" as db
+participant "Partner Bank" as partner
+participant "Notification Service" as notify
+
+Customer -> app : Send money
+app -> api : POST /transfers
+api -> fraud : Score transfer
+fraud --> api : OK
+api -> ledger : Debit account
+ledger -> db : Insert debit
+db --> ledger : Done
+ledger --> api : Debited
+api -> partner : Send credit
+partner --> api : Accepted
+api -> notify : Send receipt
+notify --> api : Sent
+api --> app : 200 OK
+app --> Customer : Transfer complete
+@enduml

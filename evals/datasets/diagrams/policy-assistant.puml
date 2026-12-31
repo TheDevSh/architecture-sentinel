@@ -1,0 +1,28 @@
+@startuml
+actor Employee
+[Chat UI] as ui
+[Assistant API] as api
+[Retriever] as retriever
+[Prompt Builder] as builder
+cloud "Hosted LLM" as llm
+database "Vector Store" as vectors
+database "Chat History" as history
+folder "Ingestion" {
+  [SharePoint Connector] as connector
+  [Chunker] as chunker
+  [Embedding Job] as embed
+}
+cloud "SharePoint" as sharepoint
+
+Employee --> ui
+ui --> api : HTTPS, SSO token
+api --> retriever
+retriever --> vectors : top 8 chunks
+api --> builder
+builder --> llm
+api --> history
+sharepoint --> connector
+connector --> chunker
+chunker --> embed
+embed --> vectors
+@enduml

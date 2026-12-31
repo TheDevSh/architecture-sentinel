@@ -1,0 +1,3 @@
+Agents -> Claims Portal -> Claims API -> Claims Database
+Claims API -> Document Service -> Object Storage
+Claims API -> VPN Tunnel -> Policy Mainframe

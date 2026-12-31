@@ -1,0 +1,11 @@
+C4Context
+  title System Context View: E-Commerce Platform
+  Person(customer, "Customer", "A customer who browses and purchases products")
+  Person_Ext(admin, "Admin", "An administrator who manages products and orders")
+  System(platform, "E-Commerce Platform", "Allows customers to browse products and place orders")
+  System_Ext(payment, "Payment Gateway", "Handles payment processing (Stripe)")
+  System_Ext(email, "Email Provider", "Sends transactional emails (SendGrid)")
+  Rel(customer, platform, "Places orders, manages account")
+  Rel(admin, platform, "Manages products and orders")
+  Rel(platform, payment, "Processes payments")
+  Rel(platform, email, "Sends transactional emails")
