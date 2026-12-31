@@ -222,6 +222,15 @@ When changing behavior:
    - curl or `/docs` against the affected endpoint
    - the UI at `/` if the change affects request/response rendering
 
+**Fix everything before a paid eval.** This is a strict rule. Before any `--live`, `--judge`, or `--judge-report` run:
+
+1. List every known problem in the prompts, rules, labels, and scorer, including those seen in earlier reports.
+2. Fix them all, or have the user agree to leave them. Settle labels that disagree with the rules.
+3. Check the fixes for free first: unit tests, offline evals, and rescoring saved reports in `.cache/evals/`.
+4. Tell the user what was fixed, what is still open, and the expected cost, then ask to run.
+
+Skip steps 1 and 2 only when the user explicitly asks to run the eval anyway.
+
 Run `uv run python -m evals` before and after changing validators, rules, or prompts. Do not edit labels just to raise a score. Diagrams live in `evals/datasets/diagrams/`; every image needs a `.mmd` file of the same name holding its source or a transcription, and every file must be used by a case. A person must approve new labels. Keep eval reports in `.cache/evals/` (the default for live runs), not `/tmp`. `--live`, `--judge`, and `--judge-report` make paid provider calls, so ask before using them.
 
 Ask before adding `pytest` or other test tools to `pyproject.toml`.
