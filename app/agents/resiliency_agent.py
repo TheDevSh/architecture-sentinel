@@ -2,9 +2,9 @@ import logging
 
 from app.agents.keyword_rules import (
     ASYNC,
-    SYNCHRONOUS,
-    KeywordRule,
+    PEOPLE_WAIT,
     review_with_rules,
+    KeywordRule,
 )
 from app.agents.overview import llm_overview, not_assessed
 from app.agents.scoring import score_from_findings
@@ -39,15 +39,15 @@ RULES = (
         ),
     ),
     KeywordRule(
-        area="Asynchronous work",
+        area="Waiting for slow work",
         looked_for="Queues or events that keep users from waiting on slow work.",
         present=ASYNC,
-        problem=SYNCHRONOUS,
+        problem=PEOPLE_WAIT,
         present_wins=True,
         finding=DesignFinding(
             severity="MEDIUM",
             category="Resiliency",
-            issue="Work is described as synchronous, and no asynchronous step is shown.",
+            issue="The input says people wait for work to finish, and no queue or events are shown.",
             impact="A slow or failing step can block the whole request.",
             recommendation="Move work that can finish later behind a queue or events.",
             standards=["RES-02"],

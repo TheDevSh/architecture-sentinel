@@ -34,7 +34,7 @@ PROBLEMS = [
     ("availability", "Region or site loss", "We deploy to a single region."),
     ("resiliency", "Fault isolation", "Timeouts are not configured."),
     ("resiliency", "Health checks", "Health checks are missing."),
-    ("resiliency", "Asynchronous work", "Checkout calls are synchronous."),
+    ("resiliency", "Waiting for slow work", "Customers wait for the receipt."),
     ("security", "Encryption", "TLS is not enabled."),
     ("security", "Authentication", "Authentication is disabled."),
     ("resiliency", "Health checks", "Health checks are not configured."),
@@ -48,10 +48,12 @@ PROBLEMS = [
     ("security", "Encryption", "TLS terminates at the gateway and traffic behind it is plain HTTP."),
     ("security", "Database exposure", "The database listens on a public IP for the BI team."),
     ("resiliency", "Fault isolation", "There are no timeouts, retries, or circuit breakers."),
-    ("resiliency", "Asynchronous work", "Checkout waits for the email to be sent."),
+    ("resiliency", "Waiting for slow work", "Users wait until the email is sent."),
 ]
 # Good designs, plans, and statements about something else.
 NOT_PROBLEMS = [
+    ("resiliency", "Waiting for slow work", "Every call is blocking HTTP."),
+    ("resiliency", "Waiting for slow work", "Checkout waits for the payment result."),
     ("security", "Authentication", "Every user logs in with Okta."),
     ("security", "Authentication", "Unauthenticated requests are rejected."),
     ("security", "Authentication", "Nobody can reach the API without signing in."),
@@ -68,7 +70,7 @@ NOT_PROBLEMS = [
     ("resiliency", "Fault isolation", "No call runs longer than its timeout."),
     ("resiliency", "Fault isolation", "Calls retry twice with backoff."),
     ("resiliency", "Health checks", "Traffic never goes to pods that fail health checks."),
-    ("resiliency", "Asynchronous work", "The database commits synchronously to its standby."),
+    ("resiliency", "Waiting for slow work", "The database commits synchronously to its standby."),
     ("security", "Authentication", "We plan to add authentication later."),
     ("security", "Encryption", "TLS is still on the to-do list."),
     ("security", "Authentication", "Admins have no MFA."),
@@ -81,7 +83,7 @@ NOT_PROBLEMS = [
     ("availability", "Database failover", "No data loss during failover."),
     ("security", "Database exposure", "Database traffic never leaves the VPC."),
     ("availability", "Database failover", "The app runs on a single server and the database has a standby."),
-    ("resiliency", "Asynchronous work", "PostgreSQL uses synchronous replication to a standby."),
+    ("resiliency", "Waiting for slow work", "PostgreSQL uses synchronous replication to a standby."),
     ("availability", "Region or site loss", "API runs in one region with failover to a second region."),
     ("security", "Authentication", "Anonymous users get read access, everyone else signs in with SSO."),
     ("security", "Authentication", "Auth: TBD"),
@@ -121,7 +123,7 @@ class KeywordRulesTests(unittest.TestCase):
             (AvailabilityAgent(), "Everything is in a single region.", "AVL-05"),
             (ResiliencyAgent(), "Calls have no timeout.", "RES-01"),
             (ResiliencyAgent(), "There are no health checks.", "RES-06"),
-            (DesignAgent(), "Every call is synchronous.", "DES-06"),
+            (DesignAgent(), "Users wait for the email.", "DES-06"),
         ]
         for agent, context, standard in cases:
             with self.subTest(context=context):

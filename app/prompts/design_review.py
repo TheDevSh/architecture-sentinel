@@ -1,4 +1,8 @@
-from app.prompts.shared import build_review_prompt
+from app.prompts.shared import (
+    LOST_REPLACEMENT_RULES,
+    WAITING_AND_SPIKE_RULES,
+    build_review_prompt,
+)
 
 DESIGN_REVIEW_PROMPT = build_review_prompt(
     category="design",
@@ -37,6 +41,16 @@ Severity:
 - MEDIUM: limits scaling or change, or degrades part of the system.
 - LOW: a minor weakness, or an omission that may only be missing from the diagram.
 
+Always give these problems the same level:
+- CRITICAL: a retry or rerun can duplicate, lose, or corrupt data.
+- HIGH: services call each other in a circle and wait for each reply. Use CRITICAL only
+  when the input says it already fails or never finishes.
+- HIGH: the input says data is lost while a connection or component is down, because
+  nothing keeps a local copy.
+- HIGH: the input says reports or analysis slow down a main flow by using its database.
+- HIGH: a new model version goes live with no evaluation, or with no older version kept.
+- MEDIUM: a pipeline keeps no copy of its raw input.
+
 When several services use one database, always report it, and rate it by what the
 input shows:
 - MEDIUM when services write to the same tables or data. Name who should own it.
@@ -46,6 +60,11 @@ input shows:
 - Not a problem when the input says each service has its own database or schema.
 Data that must change together, such as an order and its stock, may belong in one
 service with one database. Say so instead of always recommending a split.
+
+""" + LOST_REPLACEMENT_RULES + """
+Report these here even though the availability review also covers them.
+
+""" + WAITING_AND_SPIKE_RULES + """
 
 Category: one of Components, Data Flow, Protocol, Coupling, Scalability,
 Availability, or Design. Use Coupling for circular dependencies, Scalability for

@@ -123,10 +123,20 @@ class GradingTests(unittest.TestCase):
 
     def test_narrow_topics_skip_partial_concerns(self) -> None:
         cases = (
-            ("no_async_anywhere", "No asynchronous processing component is visible.", True),
-            ("no_async_anywhere", "Lack of async decoupling for retryable work.", True),
-            ("no_async_anywhere", "Lack of async decoupling for the Payment Service.", False),
-            ("missing_async", "Lack of async decoupling for the Payment Service.", True),
+            ("claims_no_queue", "No asynchronous processing component is visible.", True),
+            ("claims_no_queue", "Lack of async decoupling for retryable work.", True),
+            ("claims_no_queue", "Lack of async decoupling for the Payment Service.", False),
+            ("claims_no_queue", "Every step is a blocking call.", False),
+            ("claims_no_queue", "Cart, Tax and Stock form a synchronous circular dependency.", False),
+            ("claims_no_queue", "Orders are queued twice and no owner is shown.", False),
+            ("missing_cache", "There is no caching layer.", True),
+            ("missing_cache", "DNS does not forward the CDN's traffic.", False),
+            ("missing_cache", "The CDN sends traffic to DNS, which does not forward requests.", False),
+            ("database_not_redundant", "The database has no replica.", True),
+            ("database_not_redundant", "Database replication runs in one direction only.", False),
+            ("users_wait_for_slow_work", "Users wait until the email is sent.", True),
+            ("unhandled_traffic_spikes", "Traffic spikes, but each service is a single instance.", True),
+            ("unhandled_traffic_spikes", "Each service is a single instance.", False),
             ("missing_client_encryption", "Missing encryption between Client and CDN", True),
             ("missing_client_encryption", "Missing encryption between services", False),
             ("missing_client_encryption", "No TLS for internal communications", False),
@@ -137,8 +147,7 @@ class GradingTests(unittest.TestCase):
             ("missing_fault_isolation", "Lack of decoupling for retryable work", False),
             ("missing_timeouts_or_retries", "No circuit breakers", False),
             ("missing_timeouts_or_retries", "No circuit breakers or retries", True),
-            ("missing_async", "Uses blocking HTTPS calls for every step.", True),
-            ("missing_async", "Uses non-blocking calls.", False),
+            ("users_wait_for_slow_work", "Services call each other over HTTP.", False),
             ("missing_autoscaling", "Eight GPU nodes running all week.", True),
             (
                 "analytics_on_transactional_store",
@@ -354,6 +363,13 @@ class GradingTests(unittest.TestCase):
             ("Authentication of services to each other is not shown.", "missing_auth", False),
             ("Authentication between the Cart and Stock services is not shown.", "missing_auth", False),
             ("It is not shown how a shopper signs in.", "missing_auth", True),
+            (
+                "Authentication between the Cart and Stock services is not shown. "
+                "Users sign in at the gateway.",
+                "missing_auth",
+                False,
+            ),
+            ("Authentication between users and the API is not shown.", "missing_auth", True),
             (
                 "TLS is stated, but how the services prove identity to each other is not shown.",
                 "missing_transit_encryption",

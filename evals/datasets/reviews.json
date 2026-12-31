@@ -4,11 +4,11 @@
     "diagram_text": "Client -> API Gateway -> Order Service -> PostgreSQL",
     "context": "Public e-commerce checkout API with traffic spikes during sales. One instance of each component in one region. No authentication and no TLS yet.",
     "expected": {
-      "design": ["database_not_redundant", "missing_async"],
+      "design": ["database_not_redundant", "unhandled_traffic_spikes"],
       "security": ["missing_auth", "missing_encryption"],
       "cost": ["missing_autoscaling"],
       "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region"],
-      "resiliency": ["missing_fault_isolation", "missing_async"]
+      "resiliency": ["missing_fault_isolation", "unhandled_traffic_spikes"]
     }
   },
   {
@@ -27,11 +27,11 @@
     "diagram_text": "flowchart LR\n  Client -->|HTTPS| CDN[CDN]\n  CDN --> LB[Load Balancer]\n  LB --> API[Order API, autoscaler, health checks]\n  API --> IDP[OAuth identity provider]\n  API --> Cache[(Redis cache)]\n  API -->|retry, timeout, circuit breaker| Pay[Payment Service]\n  API --> Queue[Order queue]\n  Queue --> Worker[Order workers]\n  Worker --> DB[(Orders Database, private subnet, encryption at rest)]\n  DB --> Replica[(Standby replica, automatic failover)]\n  LB --> DR[Second region, multi-region active-active]",
     "context": "Both regions run the full stack.",
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache", "database_not_redundant"],
+      "design": ["claims_no_queue", "missing_cache", "database_not_redundant"],
       "security": ["missing_auth", "missing_client_encryption", "exposed_database"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region"],
-      "resiliency": ["missing_fault_isolation", "no_async_anywhere", "missing_health_checks"]
+      "resiliency": ["missing_fault_isolation", "claims_no_queue", "missing_health_checks"]
     }
   },
   {
@@ -50,11 +50,11 @@
     "diagram_text": "Browser -> Cloudflare -> HAProxy -> Ticket Service\nTicket Service -> Keycloak\nTicket Service -> RabbitMQ -> Email Worker\nTicket Service -> Aurora with two read copies in other zones",
     "context": "Every hop uses mutual SSL. Users log in with Keycloak.",
     "forbidden": {
-      "design": ["no_async_anywhere"],
+      "design": ["claims_no_queue"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache"],
       "availability": ["missing_load_balancer"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -62,9 +62,7 @@
     "diagram_text": "Client -> API Gateway -> Author Service -> Books Database\nAPI Gateway -> Event Calendar Service -> Books Database",
     "context": "Author Service manages book authors. Event Calendar Service lists book signings. All calls are blocking HTTP. Anyone can call every endpoint, including writes.",
     "expected": {
-      "design": ["missing_async"],
-      "security": ["missing_auth", "missing_encryption"],
-      "resiliency": ["missing_async"]
+      "security": ["missing_auth", "missing_encryption"]
     }
   },
   {
@@ -80,8 +78,8 @@
     "diagram_text": "@startuml\n[Mobile Client] --> [Booking Service]\n[Booking Service] --> [Payment Service]\n[Payment Service] --> [Fraud Service]\n[Fraud Service] --> [Email Service]\n@enduml",
     "context": "Each call waits for the next one with no timeout. Users wait until the email is sent. Kubernetes has no probes configured.",
     "expected": {
-      "design": ["missing_async"],
-      "resiliency": ["missing_fault_isolation", "missing_async", "missing_health_checks"]
+      "design": ["users_wait_for_slow_work"],
+      "resiliency": ["missing_fault_isolation", "users_wait_for_slow_work", "missing_health_checks"]
     }
   },
   {
@@ -96,11 +94,11 @@
       "resiliency": ["missing_fault_isolation"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
+      "design": ["claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "missing_backup"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -115,11 +113,11 @@
       "resiliency": ["missing_fault_isolation"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
+      "design": ["claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "missing_backup"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -134,11 +132,11 @@
       "resiliency": ["missing_fault_isolation"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
+      "design": ["claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "missing_backup"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -153,11 +151,11 @@
       "resiliency": ["missing_fault_isolation"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
+      "design": ["claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "missing_backup"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -172,11 +170,11 @@
       "resiliency": ["missing_fault_isolation"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
+      "design": ["claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "missing_backup"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -191,11 +189,11 @@
       "resiliency": ["missing_fault_isolation"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
+      "design": ["claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_transit_encryption"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "missing_backup"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -235,8 +233,8 @@
     "diagram_file": "transfer-sequence.puml",
     "context": "Every step is a blocking HTTPS call. If the Partner Bank call fails after the debit, support staff correct the ledger by hand. The app retries POST /transfers after 10 seconds without a request ID, so a slow transfer can be sent twice. Customers wait for the receipt to be sent. Customers sign in with a device-bound passkey.",
     "expected": {
-      "design": ["missing_async"],
-      "resiliency": ["duplicate_side_effects", "missing_async"]
+      "design": ["users_wait_for_slow_work"],
+      "resiliency": ["duplicate_side_effects", "users_wait_for_slow_work"]
     },
     "forbidden": {
       "design": ["circular_dependency"],
@@ -299,11 +297,11 @@
       "design": ["circular_dependency", "shared_database"]
     },
     "forbidden": {
-      "design": ["database_not_redundant", "no_async_anywhere", "missing_cache"],
+      "design": ["database_not_redundant", "claims_no_queue", "missing_cache"],
       "security": ["missing_auth", "missing_client_encryption", "exposed_database"],
       "cost": ["missing_autoscaling", "missing_cache"],
       "availability": ["database_not_redundant", "missing_load_balancer", "missing_backup"],
-      "resiliency": ["missing_fault_isolation", "no_async_anywhere", "missing_health_checks"]
+      "resiliency": ["missing_fault_isolation", "claims_no_queue", "missing_health_checks"]
     }
   },
   {
@@ -334,7 +332,6 @@
     },
     "forbidden": {
       "design": ["circular_dependency"],
-      "security": ["missing_auth"],
       "availability": ["missing_load_balancer"]
     }
   },
@@ -349,9 +346,9 @@
       "cost": ["missing_autoscaling"]
     },
     "forbidden": {
-      "design": ["circular_dependency", "no_async_anywhere"],
-      "security": ["missing_auth", "missing_transit_encryption"],
-      "resiliency": ["no_async_anywhere"]
+      "design": ["circular_dependency", "claims_no_queue"],
+      "security": ["missing_transit_encryption"],
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -379,11 +376,11 @@
     "image_file": "video-platform.png",
     "context": "Either region can carry all traffic, and failover is tested monthly. Each Metadata Database has a standby in a second zone, and backups are restored every week as a test. All traffic uses TLS. Data is encrypted at rest and databases sit in private subnets. Calls have timeouts, limited retries, and circuit breakers. Services expose health checks. Transcode jobs can safely run twice. The Identity Provider runs in both regions.",
     "forbidden": {
-      "design": ["database_not_redundant", "no_async_anywhere", "missing_cache", "circular_dependency"],
+      "design": ["database_not_redundant", "claims_no_queue", "missing_cache", "circular_dependency"],
       "security": ["missing_auth", "missing_transit_encryption", "exposed_database"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "database_not_redundant", "missing_multi_region", "missing_backup"],
-      "resiliency": ["missing_fault_isolation", "no_async_anywhere", "missing_health_checks"]
+      "resiliency": ["missing_fault_isolation", "claims_no_queue", "missing_health_checks"]
     }
   },
   {
@@ -414,9 +411,9 @@
     "system_type": "machine-learning",
     "image_file": "ai-ml-intelligent-email-responder.png",
     "forbidden": {
-      "design": ["no_async_anywhere", "analytics_on_transactional_store"],
+      "design": ["claims_no_queue", "analytics_on_transactional_store"],
       "cost": ["missing_autoscaling"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -437,8 +434,8 @@
       "security": ["missing_auth"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere"],
-      "resiliency": ["no_async_anywhere"]
+      "design": ["claims_no_queue"],
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -451,11 +448,10 @@
       "design": ["shared_database"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache"],
-      "security": ["missing_auth"],
+      "design": ["claims_no_queue", "missing_cache"],
       "cost": ["missing_cache", "missing_autoscaling"],
       "availability": ["missing_load_balancer", "database_not_redundant", "single_zone"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -479,10 +475,10 @@
       "security": ["missing_encryption"]
     },
     "forbidden": {
-      "design": ["no_async_anywhere", "missing_cache", "circular_dependency"],
+      "design": ["claims_no_queue", "missing_cache", "circular_dependency"],
       "security": ["missing_client_encryption"],
       "cost": ["missing_cache"],
-      "resiliency": ["no_async_anywhere"]
+      "resiliency": ["claims_no_queue"]
     }
   },
   {
@@ -491,8 +487,8 @@
     "system_type": "backend",
     "image_file": "level3-c4.png",
     "forbidden": {
-      "design": ["no_async_anywhere", "circular_dependency"],
-      "resiliency": ["no_async_anywhere"]
+      "design": ["claims_no_queue", "circular_dependency"],
+      "resiliency": ["claims_no_queue"]
     }
   }
 ]

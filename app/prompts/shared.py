@@ -29,6 +29,9 @@ EVIDENCE_RULES = """# What to report
 - A diagram leaves things out. Report an omission only when something that is
   shown clearly needs the missing part, and word it as "not shown" rather than
   as fact. When the context says it is absent, report it as fact.
+- An arrow that looks wrong or is missing may only be a drawing mistake. If the flow
+  cannot work as drawn and nothing else confirms the problem, report it as MEDIUM and
+  ask for the diagram to be confirmed. If the context confirms it, rate it normally.
 - Recommend only what fits the stated hosting. Do not suggest managed cloud
   services for an on-premise system. If hosting is not stated, stay vendor-neutral.
 - Go through every standard that applies, including the ones for this system type,
@@ -54,6 +57,26 @@ Explain the review as well as the findings, in plain language:
     to tell or the area does not apply.
 - summary: one or two sentences on what the checks led you to conclude and which
   finding matters most."""
+
+# Shared by the design and availability reviews, so both rate these the same.
+LOST_REPLACEMENT_RULES = """# No working replacement
+Report each of these whenever the input states it, and rate it HIGH. An icon drawn once
+does not say that there is only one.
+- A database is a single instance or has no standby.
+- A standby or replica shares storage, a host, or a power source with the main copy, so
+  one failure stops both.
+- A needed network link has no other route.
+- Switching to the standby takes hours or is done by hand.
+- Backups were never restored as a test, or are kept in the same place as the data."""
+
+# Shared by the design and resiliency reviews.
+WAITING_AND_SPIKE_RULES = """# Waiting and traffic spikes
+A blocking request-and-reply call is normal. It is not a finding by itself. Report only:
+- People wait for slow work: the input says someone waits for work they do not need right
+  away, such as sending a message. Rate it MEDIUM.
+- Traffic spikes are not handled: the input says traffic spikes or has sharp peaks, and it
+  shows no queue or buffer, no load balancer over several instances, and no autoscaling.
+  Any one of these is enough to handle it. Name what is missing and rate it HIGH."""
 
 INPUT_MESSAGE = """Review this architecture.
 

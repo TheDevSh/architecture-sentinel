@@ -54,7 +54,7 @@
   {
     "id": "DES-06",
     "title": "Loose coupling",
-    "check": "Slow or retryable work is decoupled from the user's request. Look for long synchronous chains and for fan-out on every request.",
+    "check": "Slow or retryable work is decoupled from the user's request. Look for people waiting on work that could finish later, and for fan-out on every request. Blocking calls alone are not a problem.",
     "applies_to": null,
     "sources": [
       {

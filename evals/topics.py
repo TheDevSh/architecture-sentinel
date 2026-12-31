@@ -7,7 +7,7 @@ problem being reported.
 Some topics come in a broad and a narrow form. Use the broad one for `expected`
 labels, and the narrow one for `forbidden` labels when a design covers only part
 of the concern. A queue elsewhere does not make a complaint about one named
-synchronous call wrong, but it does make "no async processing" wrong.
+synchronous call wrong, but it does make "there is no queue" wrong.
 """
 
 import re
@@ -22,10 +22,6 @@ _PLAIN_HTTP = r"\b(?:plain|blocking|uses?|using|over|via|labell?ed(?: as)?) http
 _ENCRYPTION_GAP = (
     rf"{_ABSENT}|unencrypted|plain ?text|{_PLAIN_HTTP}",
     rf"encrypt|\btls\b|\bssl\b|\bhttps\b|plain ?text|{_PLAIN_HTTP}",
-)
-_ASYNC_GAP = (
-    rf"{_ABSENT}|\bsynchronous|(?<!non-)\bblocking\b",
-    r"\bsynchronous|(?<!non-)\bblocking\b|\basync|queue|event[- ](?:driven|stream)|decoupl",
 )
 _ALWAYS_ON = (
     r"fixed|always[- ]on|over-?provision|\brun\w* all (?:day|week)|around the clock|24/7"
@@ -47,6 +43,9 @@ TOPICS: dict[str, tuple[str, ...]] = {
         rf"{_ABSENT}|unauthenticated|unauthorized",
         r"authenticat|authoriz|\bauth\b|identity|\b(?:sign|log)s?[- ]?in\b",
         _NOT_SERVICE_AUTH,
+        # Such a finding may still mention that users do sign in.
+        r"^(?!(?:service-to-service )?authentication (?:between (?!.*?\b(?:users?|clients?|"
+        r"customers?)\b.*? is not shown)|is not shown for calls))",
     ),
     "missing_encryption": _ENCRYPTION_GAP,
     "missing_transit_encryption": (*_ENCRYPTION_GAP, _IN_TRANSIT, _NOT_SERVICE_AUTH),
@@ -63,15 +62,27 @@ TOPICS: dict[str, tuple[str, ...]] = {
     ),
     "database_not_redundant": (
         _DATABASE,
-        r"\bsingle\b|replica|failover|high availability|\bha\b|redundan",
+        r"\bsingle\b|\breplicas?\b|failover|high availability|\bha\b|redundan",
     ),
-    "missing_async": _ASYNC_GAP,
+    "users_wait_for_slow_work": (
+        r"\bwait|(?<!non-)\bblock|\bsynchronous",
+        r"\b(?:users?|customers?|people|callers?|requests?|receipt|e-?mail)\b",
+    ),
+    "unhandled_traffic_spikes": (
+        r"\bspik|\bsurge|\bburst|\bpeak|sales traffic",
+        rf"{_ABSENT}|\bsingle\b|\bone\b",
+        r"queue|buffer|load[- ]balanc|scal(?:e|ing)|capacity|instance|absorb",
+    ),
     # Narrow: skips findings tied to a named (capitalized) component.
-    "no_async_anywhere": (
-        *_ASYNC_GAP,
+    "claims_no_queue": (
+        rf"{_ABSENT}(?:\W+\w+){{0,5}}\W+(?:async\w*|queues?|event[- ](?:driven|stream\w*)|decoupl\w*)\b",
+        r"^(?!.*(?:circular|\bcycl))",
         r"^(?!.*\b(?:at|between|for|from|in|to) (?:the )?(?-i:[A-Z]))",
     ),
-    "missing_cache": (_ABSENT, r"\bcach|\bcdn\b"),
+    "missing_cache": (
+        rf"{_ABSENT}(?:\W+\w+){{0,4}}\W+(?:cach\w*|cdn)\b(?!['’])|"
+        r"\b(?:cach\w*|cdn) (?:is|are) (?:not|missing|absent)\b",
+    ),
     "missing_autoscaling": (
         rf"{_ABSENT}|{_ALWAYS_ON}",
         rf"auto-?\s?scal|serverless|{_ALWAYS_ON}",

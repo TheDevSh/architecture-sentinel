@@ -180,8 +180,5 @@ ASYNC = (
     r"stream\w*)\b|\bmessage (?:broker|bus)\b|\bmqtt\b|\basync\w*|"
     r"\b(?:background|queue|job) workers?\b"
 )
-# Synchronous replication is a good thing, not blocking work.
-SYNCHRONOUS = (
-    r"^(?!.*\b(?:replicat\w+|standby|commits?)\b)"
-    r".*(?:(?<!non )\bblocking\b|\bsynchronous(?:ly)?\b|\bwaits? (?:for|until)\b)"
-)
+# Blocking calls are normal. The problem is people waiting for work to finish.
+PEOPLE_WAIT = r"\b(?:users?|customers?|people|shoppers?|visitors?)\b.*\bwaits? (?:for|until|while)\b"

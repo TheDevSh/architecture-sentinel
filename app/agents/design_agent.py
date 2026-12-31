@@ -6,9 +6,9 @@ from app.agents.keyword_rules import (
     DATABASE_COPY,
     DATABASE_COPY_ABSENT,
     DATABASE_SINGLE,
-    SYNCHRONOUS,
-    KeywordRule,
+    PEOPLE_WAIT,
     review_with_rules,
+    KeywordRule,
 )
 from app.agents.overview import llm_overview, not_assessed
 from app.agents.scoring import score_from_findings
@@ -42,15 +42,15 @@ RULES = (
         ),
     ),
     KeywordRule(
-        area="Asynchronous processing",
+        area="Waiting for slow work",
         looked_for="A queue or events for work that does not need an immediate answer.",
         present=ASYNC,
-        problem=SYNCHRONOUS,
+        problem=PEOPLE_WAIT,
         present_wins=True,
         finding=DesignFinding(
             severity="MEDIUM",
             category="Scalability",
-            issue="Work is described as synchronous, and no asynchronous step is shown.",
+            issue="The input says people wait for work to finish, and no queue or events are shown.",
             impact="A slow step holds up everything that waits for it.",
             recommendation="Move work that can finish later behind a queue or events.",
             standards=["DES-06"],

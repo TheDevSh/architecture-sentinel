@@ -43,6 +43,53 @@ class PromptTests(unittest.TestCase):
         self.assertIn("service mesh or mutual TLS", system)
         self.assertIn("silence is not a flaw", system)
 
+    def test_common_problems_have_a_fixed_severity(self) -> None:
+        for name, rules in {
+            "design": (
+                "CRITICAL: a retry or rerun can duplicate",
+                "HIGH: services call each other in a circle",
+                "A database is a single instance or has no standby",
+                "A standby or replica shares storage",
+                "HIGH: the input says data is lost while",
+                "HIGH: the input says reports or analysis slow down",
+                "HIGH: a new model version goes live",
+                "MEDIUM: a pipeline keeps no copy",
+            ),
+            "security": (
+                "CRITICAL: missing sign-in for people or outside callers",
+                "CRITICAL: the input shows or says that people can see private data",
+                "HIGH: personal data is sent by email",
+            ),
+            "availability": (
+                "A database is a single instance or has no standby",
+                "A needed network link has no other route",
+                "Backups were never restored as a test",
+            ),
+            "resiliency": (
+                "CRITICAL: a retry or rerun can duplicate",
+                "HIGH: the input says data is lost while",
+            ),
+        }.items():
+            system = PROMPTS[name].format_messages(diagram_text="x", context="x")[0].text
+            for rule in rules:
+                with self.subTest(name=name, rule=rule):
+                    self.assertIn(rule, system)
+
+    def test_blocking_calls_alone_are_not_a_problem(self) -> None:
+        for name in ("design", "resiliency"):
+            with self.subTest(name=name):
+                system = PROMPTS[name].format_messages(diagram_text="x", context="x")[0].text
+                self.assertIn("It is not a finding by itself", system)
+                self.assertIn("Any one of these is enough to handle it", system)
+
+    def test_every_specialist_rates_drawing_mistakes_as_medium(self) -> None:
+        for name, prompt in PROMPTS.items():
+            if name == "validation":
+                continue
+            with self.subTest(name=name):
+                system = prompt.format_messages(diagram_text="x", context="x")[0].text
+                self.assertIn("report it as MEDIUM and\n  ask for the diagram", system)
+
     def test_unshown_service_authentication_is_one_low_finding(self) -> None:
         system = SECURITY_REVIEW_PROMPT.format_messages(diagram_text="x", context="x")[0].text
         self.assertIn("at most one finding for the whole system", system)

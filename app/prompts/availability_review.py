@@ -1,4 +1,4 @@
-from app.prompts.shared import build_review_prompt
+from app.prompts.shared import LOST_REPLACEMENT_RULES, build_review_prompt
 
 AVAILABILITY_REVIEW_PROMPT = build_review_prompt(
     category="availability",
@@ -17,6 +17,8 @@ Severity:
 - HIGH: one likely failure stops a critical flow.
 - MEDIUM: an outage that is partial, or needs a rarer event such as losing a region.
 - LOW: a minor gap, or an omission that may only be missing from the diagram.
+
+""" + LOST_REPLACEMENT_RULES + """
 
 Set category to "Availability" for every finding.""",
 )

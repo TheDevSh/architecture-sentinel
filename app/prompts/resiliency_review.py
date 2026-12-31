@@ -1,4 +1,4 @@
-from app.prompts.shared import build_review_prompt
+from app.prompts.shared import WAITING_AND_SPIKE_RULES, build_review_prompt
 
 RESILIENCY_REVIEW_PROMPT = build_review_prompt(
     category="resiliency",
@@ -18,6 +18,13 @@ Severity:
 - HIGH: one slow or failed dependency takes down a critical flow.
 - MEDIUM: failure spreads or recovery is slow, but the core flow survives.
 - LOW: a minor gap, or an omission that may only be missing from the diagram.
+
+""" + WAITING_AND_SPIKE_RULES + """
+
+Always give these problems the same level:
+- CRITICAL: a retry or rerun can duplicate, lose, or corrupt data.
+- HIGH: the input says data is lost while a connection or component is down, because
+  nothing keeps a local copy.
 
 Set category to "Resiliency" for every finding.""",
 )

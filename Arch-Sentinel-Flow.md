@@ -255,11 +255,11 @@ same model tier. Specialization comes from prompts and output schemas.
 
 | Agent | Concern | With AI off, rules look for |
 |---|---|---|
-| Design | Structure, coupling, scale, data flow | Input says the database is a single instance, or work is synchronous with no queue or events |
+| Design | Structure, coupling, scale, data flow | Input says the database is a single instance, or people wait for work to finish with no queue or events |
 | Security | Auth, encryption, network exposure | Input says there is no authentication, no encryption, or a public database |
 | Cost | Spend and capacity | Multiple databases; missing cache/CDN; missing autoscale/serverless |
 | Availability | Failover and recovery | Input says there is no load balancer, a single database instance, or a single region or site |
-| Resiliency | Fault isolation | Input says there are no timeouts, retries, or health checks, or that work is synchronous |
+| Resiliency | Fault isolation | Input says there are no timeouts, retries, or health checks, or that people wait for work to finish |
 
 LLM prompts instruct each agent to stay inside its concern, analyze only the provided diagram and context, and avoid inventing findings for areas that look fine.
 

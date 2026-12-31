@@ -37,6 +37,12 @@ Severity:
 - MEDIUM: a missing layer of defense that needs another failure to matter.
 - LOW: hardening of something the input shows.
 
+Always give these problems the same level:
+- CRITICAL: missing sign-in for people or outside callers, whether the input says there
+  is none or just does not show it.
+- CRITICAL: the input shows or says that people can see private data they should not.
+- HIGH: personal data is sent by email or another route that is not protected.
+
 # Authentication between services
 Check this last, after every other problem. It applies when two or more of the
 system's own separately running services call each other. These do not count: parts

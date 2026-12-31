@@ -17,8 +17,8 @@ from app.services.diagram_facts import Connection, read_diagram_facts
 
 DIAGRAM = "Client -> API Gateway -> Order Service -> PostgreSQL"
 CONTEXT = (
-    "Public checkout API. There is no authentication and no timeout. Every call is "
-    "synchronous. PostgreSQL is a single instance."
+    "Public checkout API. There is no authentication and no timeout. Users wait "
+    "for the email. PostgreSQL is a single instance."
 )
 COMPONENTS = ["Client", "API Gateway", "Order Service", "PostgreSQL"]
 
@@ -122,7 +122,7 @@ class RuleOverviewTests(unittest.TestCase):
 
     def test_rule_that_does_not_apply_is_not_reported_as_passed(self) -> None:
         checks = {c["area"]: c["result"] for c in self.post("design")["overview"]["checks"]}
-        self.assertEqual(checks["Asynchronous processing"], "issue_found")
+        self.assertEqual(checks["Waiting for slow work"], "issue_found")
         checks = {
             c["area"]: c["result"] for c in self.post("security")["overview"]["checks"]
         }
