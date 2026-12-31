@@ -153,6 +153,16 @@ uploaded image adds one more.
 - If a call fails for a temporary reason, the provider's library may retry it, which
   can add requests.
 
+### What each depth covers
+
+| Depth | Areas in a full review | Model | Use it for |
+|---|---|---|---|
+| Basic | Design and security | Lightest | A quick first look |
+| Standard | Design, security, cost risks, availability, and resiliency | Stronger | Most reviews |
+| Deep | The same areas and checks as Standard | Strongest, at about twice the cost | Complex designs |
+
+For a single-area review, depth changes only the model.
+
 See [RunningCost.md](RunningCost.md) for the estimated cost of a review at each depth.
 
 ### Repeated reviews
@@ -297,7 +307,7 @@ The frontend at `/` lets you:
 - Paste architecture diagram text in Mermaid, PlantUML, Graphviz DOT, or arrow notation
 - Upload a diagram image (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, or `.svg`; the browser converts SVG to PNG)
 - Choose review type (`full`, `design`, `security`, `cost`)
-- Choose review depth (`basic`, `standard`, `deep`)
+- See what each depth covers, then choose one (`basic`, `standard`, `deep`)
 - See which model ran, what the review understood, how it was done, what it looked for, and the findings that followed
 - Download the findings as a CSV file
 
@@ -316,10 +326,10 @@ The page shows this guide above the findings. Each reviewer has its own detailed
 
 | Level | Meaning |
 |---|---|
-| Critical | Serious harm in normal use, or from one likely failure or attack: data is open to anyone, lost, or corrupted, or cost has no limit |
+| Critical | Serious harm in normal use, or from one likely failure or attack: data is open to anyone, lost, or corrupted, or cost has no limit. Missing sign-in is always Critical |
 | High | One likely failure, mistake, or stolen password could stop a main flow or expose sensitive data. For cost, a main expense clearly does not fit the workload |
-| Medium | Only part of the system is affected, or something else has to go wrong first. For cost, a clear saving |
-| Low | A minor weakness or small saving, or something that may only be missing from the diagram |
+| Medium | Only part of the system is affected, or something else has to go wrong first. Also used when an arrow in the diagram looks wrong. For cost, a clear saving |
+| Low | A minor weakness or small saving, or a detail that may only be missing from the diagram |
 
 Each reviewer starts at 100 and loses points for every finding: 10 for Critical, 7.5 for High, 5 for Medium, and 2.5 for Low. The overall score is the average of the reviewers that gave one. Any Critical finding limits the score to 50, and any High finding limits it to 75, so a high score cannot hide a serious problem.
 

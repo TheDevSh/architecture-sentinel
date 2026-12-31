@@ -79,6 +79,37 @@
               <option value="cost">Cost risks only</option>
             </select>
           </div>
+          <details class="guide" id="depth-guide" open>
+            <summary>What each depth covers</summary>
+            <dl>
+              <div>
+                <dt>Basic</dt>
+                <dd>
+                  <strong>Design and security only.</strong> Lightest model, lowest cost,
+                  3 AI calls. For a quick first look.
+                </dd>
+              </div>
+              <div>
+                <dt>Standard</dt>
+                <dd>
+                  <strong>All five areas:</strong> design, security, cost risks,
+                  availability, and resiliency. Stronger model, 6 AI calls. For most reviews.
+                </dd>
+              </div>
+              <div>
+                <dt>Deep</dt>
+                <dd>
+                  <strong>The same five areas and checks as Standard,</strong> with the
+                  strongest model. Costs about twice as much. For complex designs.
+                </dd>
+              </div>
+            </dl>
+            <p>
+              This is for a full review. If you choose one area, depth changes only the
+              model. An image adds one AI call. With AI off, depth changes only which areas
+              are checked, and no AI is used.
+            </p>
+          </details>
           <div class="row">
             <div id="provider-field" class="field hidden">
               <label for="provider">AI provider</label>
@@ -86,16 +117,14 @@
             </div>
             <div class="field">
               <label for="review-depth">Depth</label>
-              <select id="review-depth" name="review_depth" aria-describedby="ai-model-help">
-                <option value="basic">Basic (light model)</option>
+              <select id="review-depth" name="review_depth" aria-describedby="depth-guide ai-model-help">
+                <option value="basic">Basic</option>
                 <option value="standard" selected>Standard</option>
-                <option value="deep">Deep (strongest model)</option>
+                <option value="deep">Deep</option>
               </select>
             </div>
           </div>
-          <p id="ai-model-help" class="hint">
-            A full Basic review runs two specialists; the others run all five.
-          </p>
+          <p id="ai-model-help" class="hint"></p>
           <label id="fresh-field" class="fresh hidden">
             <input id="fresh" type="checkbox" aria-describedby="fresh-help" />
             <span>

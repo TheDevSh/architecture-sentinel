@@ -29,10 +29,10 @@ const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 const SVG_LONG_SIDE = 2400; // Pixels: keeps small labels readable.
 // Plain-language summary of the severity rules in app/prompts/*_review.py.
 const SEVERITY_MEANINGS = {
-  CRITICAL: "Serious harm in normal use, or from one likely failure or attack: data is open to anyone, lost, or corrupted, or cost has no limit. Fix it first.",
+  CRITICAL: "Serious harm in normal use, or from one likely failure or attack: data is open to anyone, lost, or corrupted, or cost has no limit. Missing sign-in is always Critical. Fix it first.",
   HIGH: "One likely failure, mistake, or stolen password could stop a main flow or expose sensitive data. For cost, a main expense clearly does not fit the workload.",
-  MEDIUM: "Only part of the system is affected, or something else has to go wrong first. For cost, a clear saving.",
-  LOW: "A minor weakness or small saving, or something that may only be missing from the diagram.",
+  MEDIUM: "Only part of the system is affected, or something else has to go wrong first. Also used when an arrow in the diagram looks wrong. For cost, a clear saving.",
+  LOW: "A minor weakness or small saving, or a detail that may only be missing from the diagram.",
 };
 const SEVERITIES = Object.keys(SEVERITY_MEANINGS);
 const SCORE_LIMITS = { CRITICAL: 50, HIGH: 75 };
@@ -510,7 +510,7 @@ function showModel() {
   const model = chosen
     ? `Uses ${chosen}, which also reads your image.`
     : "AI review is off, so simple rules are used.";
-  aiModelHelp.textContent = `${model} A full Basic review runs two specialists; the others run all five.`;
+  aiModelHelp.textContent = model;
 }
 
 // The server lists only providers that have an API key, and none when AI is off.
