@@ -6,6 +6,7 @@ from langgraph.types import Send
 from app.agents.availability_agent import AvailabilityAgent
 from app.agents.cost_agent import CostAgent
 from app.agents.design_agent import DesignAgent
+from app.agents.overview import full_overview, preparation_steps
 from app.agents.resiliency_agent import ResiliencyAgent
 from app.agents.scoring import sort_findings
 from app.agents.security_agent import SecurityAgent
@@ -45,6 +46,7 @@ class ReviewState(TypedDict):
     final_response: ArchitectureReviewResponse | None
     image_parsed: bool
     validation: object | None
+    prepared_steps: list[str]
 
 
 def _fan_out_agents(state: ReviewState) -> list[Send]:
@@ -76,8 +78,8 @@ def _aggregate_results(state: ReviewState) -> dict:
         )
     )
 
-    scores = [result.score for result in agent_results.values()]
-    overall_score = round(sum(scores) / len(scores)) if scores else 100
+    scores = [r.score for r in agent_results.values() if r.score is not None]
+    overall_score = round(sum(scores) / len(scores)) if scores else None
 
     summaries = [f"{name}: {result.summary}" for name, result in agent_results.items()]
     summary = (
@@ -89,6 +91,9 @@ def _aggregate_results(state: ReviewState) -> dict:
     final_response = ArchitectureReviewResponse(
         overall_score=overall_score,
         summary=summary,
+        overview=full_overview(
+            state["request"], agent_results, merged_findings, state["prepared_steps"]
+        ),
         findings=merged_findings,
         recommendations=recommendations,
         agent_results=agent_results,
@@ -134,6 +139,7 @@ class ReviewOrchestrator:
                 "final_response": None,
                 "image_parsed": bool(prepared.image_parsed) if prepared else False,
                 "validation": prepared.validation if prepared else None,
+                "prepared_steps": preparation_steps(prepared) if prepared else [],
             }
         )
         final_response = result["final_response"]

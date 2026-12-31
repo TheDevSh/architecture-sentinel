@@ -1,0 +1,246 @@
+[
+  {
+    "id": "COST-01",
+    "title": "Capacity follows demand",
+    "check": "Compute scales with load. Look for fixed or always-on capacity under variable, scheduled, or occasional work.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST08-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost08.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "CO:12",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/optimize-scaling-costs"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Optimize resource usage",
+        "url": "https://docs.cloud.google.com/architecture/framework/cost-optimization/optimize-resource-usage"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Take advantage of elasticity",
+        "url": "https://docs.cloud.google.com/architecture/framework/performance-optimization/elasticity"
+      }
+    ]
+  },
+  {
+    "id": "COST-02",
+    "title": "No repeated work",
+    "check": "The same reads, queries, or computations are not paid for again. Look for read-heavy paths with no cache.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "PERF03-BP05",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf03.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "CO:12",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/optimize-scaling-costs"
+      }
+    ]
+  },
+  {
+    "id": "COST-03",
+    "title": "No duplicate components",
+    "check": "Stores and services do not hold or do the same thing twice. Separate databases owned by separate services are not duplicates.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST06-BP04",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost06.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "CO:14",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/checklist"
+      }
+    ]
+  },
+  {
+    "id": "COST-04",
+    "title": "Data transfer",
+    "check": "Large flows do not cross zones, regions, or clouds needlessly.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST04-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost04.html"
+      }
+    ]
+  },
+  {
+    "id": "COST-05",
+    "title": "Data lifecycle",
+    "check": "Data that keeps growing has retention limits or cheaper tiers.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST03-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost03.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "CO:10",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Optimize resource usage",
+        "url": "https://docs.cloud.google.com/architecture/framework/cost-optimization/optimize-resource-usage"
+      }
+    ]
+  },
+  {
+    "id": "COST-06",
+    "title": "Smoothing peaks",
+    "check": "A queue or throttle absorbs short peaks, so capacity is not sized for them.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST08-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost08.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "CO:12",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/optimize-scaling-costs"
+      }
+    ]
+  },
+  {
+    "id": "COST-07",
+    "title": "Right-sized design",
+    "check": "Components are no larger, pricier, or more complex than the stated scale needs.",
+    "applies_to": null,
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "PERF02-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf02.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "CO:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/checklist"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Optimize resource usage",
+        "url": "https://docs.cloud.google.com/architecture/framework/cost-optimization/optimize-resource-usage"
+      }
+    ]
+  },
+  {
+    "id": "COST-20",
+    "title": "Steady serverless load",
+    "check": "Steady high volume, where provisioned capacity may cost less.",
+    "applies_to": "Serverless",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "PERF02-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/perf02.html"
+      }
+    ]
+  },
+  {
+    "id": "COST-21",
+    "title": "Pipeline waste",
+    "check": "Full reloads where incremental would do, clusters running between jobs, large scans over unpartitioned data.",
+    "applies_to": "Data platform",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST03-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost03.html"
+      },
+      {
+        "framework": "Azure",
+        "ref": "PE:08",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/performance-efficiency/checklist"
+      }
+    ]
+  },
+  {
+    "id": "COST-22",
+    "title": "Accelerator use",
+    "check": "Idle accelerators, or online serving where batch would do.",
+    "applies_to": "ML system",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "COST03-BP02",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/framework/cost03.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "AI and ML perspective: Cost optimization",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/ai-ml/cost-optimization"
+      }
+    ]
+  },
+  {
+    "id": "COST-23",
+    "title": "Model choice and caching",
+    "check": "A large model used for simple steps, or repeated context and requests with no caching.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "AWS",
+        "ref": "AGENTCOST02-BP01",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost02.html"
+      },
+      {
+        "framework": "AWS",
+        "ref": "AGENTCOST02-BP03",
+        "url": "https://docs.aws.amazon.com/wellarchitected/latest/agentic-ai-lens/agentcost02.html"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Cost optimization",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/cost-optimization"
+      }
+    ]
+  },
+  {
+    "id": "COST-24",
+    "title": "Agent budgets",
+    "check": "Agent loops, tools, or sessions with no step, token, or spending limit.",
+    "applies_to": "LLM app or agent",
+    "sources": [
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Cost optimization",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/cost-optimization"
+      },
+      {
+        "framework": "Google Cloud",
+        "ref": "Agentic AI perspective: Reliability",
+        "url": "https://docs.cloud.google.com/architecture/framework/perspectives/agentic-ai/reliability"
+      }
+    ]
+  },
+  {
+    "id": "COST-25",
+    "title": "Idle hardware",
+    "check": "Hardware sized for peak and otherwise idle, or license counts. Do not suggest spot or reserved instances.",
+    "applies_to": "On-premise",
+    "sources": [
+      {
+        "framework": "Azure",
+        "ref": "CO:07",
+        "url": "https://learn.microsoft.com/en-us/azure/well-architected/cost-optimization/checklist"
+      }
+    ]
+  }
+]

@@ -1,0 +1,62 @@
+@startuml
+title Nightly retail reporting
+skinparam componentStyle rectangle
+
+package "Sources" {
+  database "Store POS Database" as pos
+  database "Web Orders Database" as web
+  [Supplier SFTP] as sftp
+  cloud "Ad Platform API" as ads
+}
+
+package "Ingestion" {
+  [Control-M Scheduler] as cron
+  [POS Extract Job] as posjob
+  [Orders Extract Job] as webjob
+  [Supplier Loader] as suploader
+  [Ads Loader] as adsloader
+}
+
+package "Processing" {
+  [Spark Cluster] as spark
+  [Cleaning Job] as clean
+  [Currency Job] as fx
+  [Sales Aggregation Job] as agg
+}
+
+package "Warehouse" {
+  database "Staging Tables" as staging
+  database "Sales Mart" as sales
+  database "Supplier Mart" as supplier
+}
+
+package "Consumers" {
+  [Finance Dashboards] as finance
+  [Store Manager Reports] as stores
+  [Demand Forecast Export] as forecast
+}
+
+cron --> posjob
+cron --> webjob
+cron --> suploader
+cron --> adsloader
+pos --> posjob
+web --> webjob
+sftp --> suploader
+ads --> adsloader
+posjob --> staging
+webjob --> staging
+suploader --> staging
+adsloader --> staging
+staging --> clean
+clean --> fx
+fx --> agg
+spark ..> clean : runs
+spark ..> fx : runs
+spark ..> agg : runs
+agg --> sales
+clean --> supplier
+sales --> finance
+sales --> forecast
+web --> stores : live queries
+@enduml

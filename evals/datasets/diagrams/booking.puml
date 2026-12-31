@@ -1,0 +1,24 @@
+@startuml
+left to right direction
+[Web App] as web
+[API Gateway] as gw
+cloud "Cognito" as cognito
+cloud "Payment Provider" as pay
+[Course Service] as courses
+[Booking Service] as booking
+[Email Worker] as email
+queue "Booking Queue" as queue
+database "Redis" as redis
+database "PostgreSQL" as db
+
+web --> gw : HTTPS
+gw --> cognito : check token
+gw --> courses
+gw --> booking
+courses --> redis
+courses --> db
+booking --> db
+booking --> pay : charge
+booking --> queue
+queue --> email
+@enduml

@@ -18,7 +18,7 @@ Read `AGENTS.md` before changing code. That file is the project source of truth.
 - Match existing public request/response fields unless the task is an intentional API change.
 - Escape API text with `escapeHtml()` before inserting it into the DOM.
 - When behavior changes, add focused tests under `tests/`, or exercise the affected API/UI path if no test runner exists yet.
-- Verify rule-based mode still works: `USE_LLM_REIVEWS` unset/false, then `uv run python -c "from app.main import app"`.
+- Verify rule-based mode still works: `USE_LLM_REVIEWS` unset/false, then `uv run python -c "from app.main import app"`.
 
 ## Do not
 

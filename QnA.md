@@ -12,7 +12,7 @@ Reasons it fits this project:
 
 - **Prompt + model composition** — each agent builds a small chain like `prompt | model.with_structured_output(...)`.
 - **Structured outputs** — findings are forced into Pydantic schemas (`DesignFinding`, per-agent LLM output models), which is better than free-form text for merging and scoring.
-- **Provider flexibility** — Basic and Standard use OpenAI; Deep uses Anthropic. The same specialist logic serves both providers.
+- **Provider flexibility** — Each review can use OpenAI or Claude. The same specialist logic serves both providers.
 - **Clear separation** — LangChain = “how one agent talks to an LLM”; LangGraph = “how many agents collaborate”.
 
 What LangChain is *not* doing here: routing, parallel fan-out, or result aggregation. That is LangGraph’s job.
@@ -42,7 +42,7 @@ We use specialist agents: **design**, **security**, **cost**, **availability**, 
 | Benefit | Why it matters |
 |--------|----------------|
 | Focused prompts | Security asks auth/encryption questions; cost asks about caching/autoscaling |
-| Independent failure | One agent can fall back to rules without breaking the whole review |
+| Independent failure | One agent can fail and be marked not assessed without breaking the whole review |
 | Clear attribution | Findings keep a category/agent identity in the aggregated response |
 | Easier iteration | Improve one domain without rewriting the orchestrator |
 | Parallel execution | Independent reviews can run concurrently in LangGraph |
@@ -87,8 +87,8 @@ Hallucinations cannot be eliminated completely. The goal is to make invented cla
 Specialist agents never see junk input.
 
 - **Format gate** requires pasted text to be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation.
-- **Rule-based validator** checks for architecture keywords, component relationships (`->`, “calls”, etc.), and rejects code-like / clearly non-architecture text.
-- **Optional LLM validator** can add a semantic “is this high-level architecture?” check.
+- **Rule-based validator** (AI off only) checks that the boxes are recognizable system parts, component relationships (`->`, “calls”, etc.), and rejects code-like / clearly non-architecture text.
+- **LLM validator** decides “is this high-level architecture?” when AI is on; rules decide when it is off.
 - Failures return HTTP **`422`** and stop the pipeline.
 
 Why this reduces hallucinations: if you ask five security/cost agents to review a poem or a random screenshot OCR dump, they will *confidently invent* findings. Keeping bad inputs out removes a large class of nonsense reviews.
@@ -110,13 +110,13 @@ Why this helps:
 
 Limit: structured output prevents *format* hallucinations more than *content* hallucinations. A model can still invent a well-formed false finding.
 
-#### 3. Low temperature (`temperature=0`)
+#### 3. Fixed effort and reused answers
 
-Configured for OpenAI in `app/services/llm.py`. Current Claude Opus models reject non-default sampling parameters, so Deep uses Claude's defaults.
+Current models from both providers reject `temperature`, so each depth uses a fixed effort (thinking) level, set in `app/services/llm.py`. Only GPT-4 models still get `temperature=0`. The app also reuses its answer when the same input is sent again before a restart, says so in the result, and offers a "Fresh review only" option.
 
-Why this helps: lower temperature reduces creative / random phrasing and makes repeated runs more consistent for the same diagram.
+Why this helps: the same diagram is treated the same way each time, and repeats cost nothing.
 
-Limit: temperature `0` does not guarantee truthfulness. A model can still deterministically invent the same wrong finding every time.
+Limit: consistent does not mean correct. After a restart, wording and minor findings can still vary.
 
 #### 4. Prompt constraints (grounding instructions)
 
@@ -130,9 +130,9 @@ Why this helps: it biases the model toward omission over fabrication (“if unsu
 
 Limit: prompt instructions are soft constraints. Models often still “helpfully” fill gaps, especially on sparse diagrams.
 
-#### 5. Rule-based fallback inside each agent
+#### 5. Rule-based review when AI is off
 
-If the LLM path is unavailable or throws, agents fall back to keyword/heuristic checks (e.g. missing auth keywords → security finding).
+When AI is off, agents use keyword/heuristic checks (e.g. "no authentication" → security finding; no mention of auth → not assessed).
 
 Why this helps for hallucination control:
 
@@ -246,9 +246,9 @@ This does not stop hallucinations in one run, but prevents prompt edits from mak
 ```text
 Prevent bad inputs     → validation gate
 Constrain output shape → structured schemas
-Reduce creativity      → narrow prompts + temperature 0 on OpenAI
+Reduce creativity      → narrow prompts + a fixed effort level
 Prefer grounded claims → prompt rules (+ future evidence/filter)
-Fail closed / explainably → rule-based fallback
+Fail closed / explainably → "not assessed"
 Don’t re-hallucinate   → mechanical aggregation
 ```
 
@@ -264,8 +264,7 @@ The pipeline is:
 text and/or image
   → format gate for pasted diagram text
   → image parse (vision LLM or local OCR)
-  → rule-based architecture validator (always)
-  → optional LLM validator
+  → LLM validator (AI on) or rules (AI off)
   → only then specialist agents
 ```
 
@@ -280,7 +279,7 @@ This is a classic agentic pattern: **gatekeeping / routing before expensive tool
 | Rule-based | Free, fast, deterministic, no API key | Can miss nuanced diagrams / reject unusual wording |
 | LLM | Better semantic judgment | Cost, latency, can itself be wrong |
 
-Rule-based runs first. LLM validator is optional (`use_llm_validator` / `USE_LLM_VALIDATOR`). If rules fail, we skip the LLM validator and specialists entirely.
+Only one runs. When AI is on, the LLM decides and no static rules are used. When AI is off, the rules decide.
 
 ---
 
@@ -289,7 +288,7 @@ Rule-based runs first. LLM validator is optional (`use_llm_validator` / `USE_LLM
 Yes.
 
 1. **When LLM mode is enabled:** the model selected by review depth extracts an architecture description.
-2. **When LLM mode is off or extraction fails:** local OCR via `rapidocr-onnxruntime` + Pillow.
+2. **When LLM mode is off:** local OCR via `rapidocr-onnxruntime` + Pillow. If an AI call fails, the app returns an error instead of switching to OCR.
 
 OCR is weaker on complex box/arrow diagrams, so combining image + pasted `diagram_text` is often best.
 
@@ -303,21 +302,17 @@ OCR is weaker on complex box/arrow diagrams, so combining image + pasted `diagra
 
 ---
 
-## Why keep rule-based fallbacks in every agent?
+## Why keep keyword rules in the agents?
 
-So the system remains usable for learning/demo without an API key, and so LLM outages degrade gracefully instead of failing the whole review.
-
-Pattern in each specialist:
+So the app is usable for learning and demos with AI turned off. When AI is on, the rules never run: mixing them in would hide a failed call behind weaker checks.
 
 ```text
-if LLM chain available:
+if AI is on:
   try LLM
-  except -> rule-based
+  except -> not assessed, no score
 else:
   rule-based
 ```
-
-Logs explicitly say whether the LLM path or rule-based path ran.
 
 ---
 
@@ -325,7 +320,7 @@ Logs explicitly say whether the LLM path or rule-based path ran.
 
 Not by default.
 
-All agents in a request share the model selected by `review_depth`. Their
+All agents in a request share the model selected by `provider` and `review_depth`. Their
 prompts and schemas still define each specialist's role.
 
 ---
@@ -334,9 +329,11 @@ prompts and schemas still define each specialist's role.
 
 It selects the model for any LLM calls and changes specialist coverage for full reviews:
 
-- `basic` → `gpt-4o-mini` by default; design + security on `/full`.
-- `standard` → `gpt-4o` by default; all specialists on `/full`.
-- `deep` → Claude Opus 5.6 (`claude-opus-5-6`) by default; the same specialists as Standard.
+- `basic` → a light model; design + security on `/full`.
+- `standard` → a mid-priced model; all specialists on `/full`.
+- `deep` → the strongest model; the same specialists as Standard.
+
+The README lists the models for each provider.
 
 Single-concern reviews use the selected model and keep their one specialist.
 
@@ -368,7 +365,7 @@ API → validate → LangGraph(fan-out agents → aggregate) → response
 | LangGraph | Clear orchestration | Extra abstraction vs plain Python loops |
 | Structured LLM output | Machine-mergeable findings | Schema must be maintained |
 | Validation gate | Saves cost, reduces junk | Strict rules may reject unusual but valid diagrams |
-| OCR fallback | Works offline / without API key | Noisy text extraction on complex diagrams |
+| OCR when AI is off | Works offline / without API key | Noisy text extraction on complex diagrams |
 
 ---
 
@@ -392,11 +389,11 @@ A: For this size, a for-loop could work. LangGraph pays off as soon as you need 
 A: Different jobs. LangChain helps call LLMs with prompts/structured output. LangGraph coordinates multiple steps/agents.
 
 **Q: How do you know an agent finding is real?**  
-A: Today: validation gate + structured schema + prompt constraints + rule fallback. Next: require evidence and filter unsupported claims.
+A: Today: validation gate + structured schema + prompt constraints. Next: require evidence and filter unsupported claims.
 
 **Q: What happens if the selected LLM provider is down?**
 
-A: Image parsing falls back to OCR; agents fall back to rule-based reviews; optional LLM validator is skipped.
+A: The architecture check returns HTTP 503. If only a specialist call fails, that specialist is marked not assessed and the others continue. Static rules are not used while AI is on. A failed image reading also returns HTTP 503.
 
 **Q: Is this production-ready architecture review?**  
 A: It is a learning / demo platform. Useful for structured first-pass reviews, not a replacement for human architecture review—especially for security-critical systems.

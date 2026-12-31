@@ -1,0 +1,46 @@
+flowchart LR
+  subgraph OnPrem["On-premises network 192.168.0.0/16"]
+    Employee[Employee]
+    Gateway[Gateway]
+  end
+  Customers[Customers]
+  Internet[Internet]
+  Express["ExpressRoute / site-to-site VPN"]
+  subgraph VNet["Azure virtual network 10.0.0.0/16"]
+    DDoS[DDoS Protection]
+    subgraph GatewaySubnet["Gateway subnet 10.0.255.224/27"]
+      VPN[VPN Gateway]
+    end
+    subgraph WebSubnet["Web tier subnet 10.0.1.0/24"]
+      ILB[ILB]
+      ASE[App Service Environment]
+    end
+    subgraph CICDSubnet["CI/CD subnet 10.0.2.0/24"]
+      Agent[Azure DevOps Agent]
+    end
+    subgraph AppGwSubnet["Application Gateway subnet 10.0.3.0/24"]
+      subgraph ApplicationGateway["Application Gateway"]
+        WAF[Web Application Firewall]
+        L7[L7 Load balancer]
+      end
+    end
+    SqlLink[Private Link]
+    VaultLink[Private Link]
+  end
+  DevOps[Azure DevOps]
+  SQL[(Azure SQL Database)]
+  Vault[Key Vault]
+  Employee --> Gateway
+  Express --> Gateway
+  Express --> VPN
+  VPN --> ILB
+  Customers --> Internet
+  Internet --> ApplicationGateway
+  ApplicationGateway --> ILB
+  Agent --> ASE
+  Agent --> DevOps
+  ASE <--> SqlLink
+  SqlLink <--> SQL
+  ASE <--> VaultLink
+  ApplicationGateway <--> VaultLink
+  VaultLink <--> Vault

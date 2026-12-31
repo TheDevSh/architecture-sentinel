@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
 
 
 class LLMDiagramValidator:
-    """Optional LLM check that the input is a high-level architecture diagram."""
+    """Decides whether the input is an architecture. Used instead of the rules."""
 
     def validate(self, request: DesignReviewRequest) -> DiagramValidationResult | None:
         try:
@@ -18,7 +18,7 @@ class LLMDiagramValidator:
             )
         except Exception as exc:
             logger.warning(
-                "llm-validator: failed (%s), keeping rule-based result",
+                "llm-validator: failed (%s)",
                 type(exc).__name__,
             )
             return None

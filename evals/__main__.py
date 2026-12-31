@@ -2,6 +2,7 @@ import argparse
 import logging
 import sys
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -9,11 +10,21 @@ from pydantic import ValidationError
 from evals.models import (
     AgentResult,
     EvalReport,
-    ReviewInput,
+    ReviewCase,
     load_review_cases,
     load_validation_cases,
 )
 from evals.runner import judge_report, run_evals
+
+
+# Ignored by git. Reports hold the diagrams, context, and findings of a run.
+REPORT_DIR = Path(__file__).resolve().parent.parent / ".cache" / "evals"
+
+
+def _default_report_path(report: EvalReport) -> Path:
+    judged = "-judged" if report.judge_model else ""
+    stamp = f"{datetime.now():%Y%m%d-%H%M%S-%f}"
+    return REPORT_DIR / f"live-{report.provider}-{report.review_depth}{judged}-{stamp}.json"
 
 
 def _ratio(part: int, whole: int) -> float | None:
@@ -81,11 +92,57 @@ def load_report(path: Path) -> EvalReport:
             "against the current dataset",
             file=sys.stderr,
         )
-        report.review_inputs = [
-            ReviewInput(id=c.id, diagram_text=c.diagram_text, context=c.context)
-            for c in load_review_cases()
-        ]
+        report.review_inputs = [case.to_review_input() for case in load_review_cases()]
     return report
+
+
+def _print_breakdown(report: EvalReport) -> None:
+    inputs = {item.id: item for item in report.review_inputs}
+    for title, field in (
+        ("Complexity", "complexity"),
+        ("Format", "format"),
+        ("System type", "system_type"),
+    ):
+        print(f"\n{title:<18}{'Cases':<7}{'Recall':<16}False alarms")
+        for value in dict.fromkeys(getattr(item, field) for item in inputs.values()):
+            ids = {i.id for i in inputs.values() if getattr(i, field) == value}
+            rows = [r for r in report.reviews if r.case_id in ids]
+            print(
+                f"{value:<18}{len({r.case_id for r in rows}):<7}"
+                f"{_show(*_recall_counts(rows)):<16}{_show(*_false_alarm_counts(rows))}"
+            )
+
+
+def _print_image_readings(report: EvalReport, verbose: bool) -> None:
+    if not report.image_readings:
+        return
+    print(f"\n{'Read from images':<32}{'Names':<16}{'Connections':<16}Reversed  Not drawn")
+    for reading in report.image_readings:
+        total = reading.components_read + len(reading.components_missed)
+        print(
+            f"{reading.case_id:<32}{_show(reading.components_read, total):<16}"
+            f"{_show(reading.connections_read, reading.connections_total):<16}"
+            f"{len(reading.connections_reversed):<10}"
+            f"{len(reading.connections_not_in_source)}"
+        )
+        for title, items in (
+            ("names missed", reading.components_missed),
+            ("reversed", reading.connections_reversed),
+            ("connections missed", reading.connections_missed),
+            ("not drawn", reading.connections_not_in_source),
+        ):
+            if items and (verbose or title in ("names missed", "reversed")):
+                print(f"  {title}: {'; '.join(items)}")
+
+
+def select_cases(cases: list[ReviewCase], args: argparse.Namespace) -> list[ReviewCase]:
+    return [
+        case
+        for case in cases
+        if args.complexity in (None, case.complexity)
+        and args.format in (None, case.format)
+        and (not args.case or case.id in args.case)
+    ]
 
 
 def print_report(report: EvalReport, verbose: bool) -> None:
@@ -114,6 +171,9 @@ def print_report(report: EvalReport, verbose: bool) -> None:
         f"{_show(*_false_alarm_counts(report.reviews)):<16}{unlabelled}"
     )
 
+    _print_breakdown(report)
+    _print_image_readings(report, verbose)
+
     print("\nMisses and false alarms:")
     for result in report.reviews:
         for topic in result.missed:
@@ -139,7 +199,7 @@ def find_problems(report: EvalReport, args: argparse.Namespace) -> list[str]:
     fallbacks = sum(r.llm_fallback for r in [*report.validation, *report.reviews])
     if fallbacks:
         problems.append(
-            f"{fallbacks} live call(s) fell back to rules; "
+            f"{fallbacks} live call(s) failed; "
             "these scores do not measure the model"
         )
 
@@ -174,6 +234,7 @@ def main(argv: list[str] | None = None) -> int:
         prog="python -m evals", description="Score the validation gate and specialists."
     )
     parser.add_argument("--depth", choices=("basic", "standard", "deep"), help="default: standard")
+    parser.add_argument("--provider", choices=("openai", "anthropic"), help="default: openai")
     parser.add_argument(
         "--live", action="store_true", help="call the real provider (costs money)"
     )
@@ -187,22 +248,47 @@ def main(argv: list[str] | None = None) -> int:
         "--judge-report",
         type=Path,
         metavar="PATH",
-        help="judge a report saved with --output instead of running the reviews "
+        help="judge a saved report instead of running the reviews "
         "again (only judge calls cost money)",
     )
-    parser.add_argument("--output", type=Path, help="write the full report as JSON")
+    parser.add_argument(
+        "--complexity",
+        choices=("simple", "moderate", "rich"),
+        help="run only review cases of this complexity",
+    )
+    parser.add_argument(
+        "--format",
+        choices=("arrow", "mermaid", "plantuml", "graphviz", "image", "text+image"),
+        help="run only review cases in this format",
+    )
+    parser.add_argument(
+        "--case", action="append", metavar="ID", help="run only this review case; repeatable"
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        help="where to write the JSON report; live and judged runs default to a "
+        "new file in .cache/evals",
+    )
     parser.add_argument("--verbose", action="store_true", help="list unlabelled findings")
     parser.add_argument("--min-accuracy", type=float, metavar="0-1")
     parser.add_argument("--min-recall", type=float, metavar="0-1")
     parser.add_argument("--max-false-alarms", type=float, metavar="0-1")
     parser.add_argument("--max-ungrounded", type=float, metavar="0-1")
     args = parser.parse_args(argv)
-    if args.judge_report and (args.live or args.judge or args.depth):
-        parser.error("--judge-report cannot be combined with --live, --judge, or --depth")
+    if args.judge_report and (args.live or args.judge or args.depth or args.provider):
+        parser.error("--judge-report cannot be combined with --live, --judge, --depth, or --provider")
     if args.judge and not args.live:
         parser.error("--judge requires --live")
     if args.max_ungrounded is not None and not (args.judge or args.judge_report):
         parser.error("--max-ungrounded requires --judge or --judge-report")
+
+    filters = (args.complexity, args.format, args.case)
+    if args.judge_report and any(filters):
+        parser.error("--judge-report cannot be combined with case filters")
+    review_cases = [] if args.judge_report else select_cases(load_review_cases(), args)
+    if not args.judge_report and not review_cases:
+        parser.error("no review case matches these filters")
 
     logging.basicConfig(level=logging.WARNING)
     try:
@@ -210,20 +296,26 @@ def main(argv: list[str] | None = None) -> int:
             report = judge_report(load_report(args.judge_report))
         else:
             report = run_evals(
-                load_validation_cases(),
-                load_review_cases(),
+                # Filters are for quick, cheap checks of the specialists only.
+                [] if any(filters) else load_validation_cases(),
+                review_cases,
                 args.depth or "standard",
                 live=args.live,
                 judge=args.judge,
+                provider=args.provider or "openai",
             )
     except RuntimeError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
+    # Save first: a live run costs money, so do not lose it to a later error.
+    path = args.output or (_default_report_path(report) if report.mode == "live" else None)
+    if path:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(report.model_dump_json(indent=2) + "\n")
     print_report(report, args.verbose)
-    if args.output:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(report.model_dump_json(indent=2) + "\n")
+    if path:
+        print(f"\nReport saved to {path}")
 
     problems = find_problems(report, args)
     for problem in problems:

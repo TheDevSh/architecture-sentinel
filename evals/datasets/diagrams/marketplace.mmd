@@ -1,0 +1,46 @@
+%% Production marketplace, reviewed quarterly
+flowchart TB
+  Shopper([Shopper]) -->|HTTPS| CF[CloudFront + WAF]
+  Seller([Seller]) -->|HTTPS| CF
+  CF --> S3[(Static assets S3)]
+  CF --> ALB[Application Load Balancer]
+
+  subgraph VPC[AWS VPC, eu-west-1, three zones]
+    subgraph Edge[Edge services]
+      ALB --> BFF[Storefront BFF]
+      ALB --> SellerAPI[Seller API]
+      BFF & SellerAPI --> Identity[Cognito user pools]
+    end
+
+    subgraph Core[EKS, horizontal pod autoscaler]
+      BFF -->|gRPC| Catalog[Catalog Service]
+      BFF -->|gRPC| Cart[Cart Service]
+      BFF -->|gRPC| Checkout[Checkout Service]
+      SellerAPI --> Catalog
+      Checkout -->|gRPC| Pricing[Pricing Service]
+      Pricing -->|gRPC| Promotions[Promotions Service]
+      Promotions -->|gRPC| Inventory[Inventory Service]
+      Inventory -->|gRPC| Pricing
+      Checkout --> Payments[Payments Service]
+    end
+
+    subgraph Data[Private subnets]
+      Catalog --> Search[(OpenSearch)]
+      Catalog --> CatalogDB[(Catalog Aurora, 3 zones)]
+      Cart --> CartStore[(DynamoDB carts)]
+      Pricing --> PriceCache[(ElastiCache prices)]
+      Inventory --> StockDB[(Stock Aurora, 3 zones)]
+      SellerAPI --> StockDB
+      Checkout --> OrdersDB[(Orders Aurora, 3 zones)]
+    end
+
+    Checkout --> Bus{{EventBridge}}
+    Bus --> Shipping[Shipping Worker]
+    Bus --> Mailer[Email Worker]
+    Bus --> DLQ[(Dead letter queue)]
+  end
+
+  Payments -->|HTTPS| PSP[External card processor]
+  Shipping --> Carrier[Carrier API]
+  classDef ext stroke-dasharray: 4 4
+  class PSP,Carrier ext

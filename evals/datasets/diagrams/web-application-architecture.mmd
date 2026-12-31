@@ -1,0 +1,46 @@
+flowchart LR
+  Client[Web Client]
+  subgraph AWS["AWS Cloud"]
+    DNS["Amazon Route 53"]
+    WAF[AWS WAF]
+    CDN[Amazon CloudFront]
+    ACM[AWS Certificate Manager]
+    S3[(Amazon S3)]
+    subgraph VPC["VPC"]
+      WebALB[Application Load Balancer]
+      AppALB[Application Load Balancer]
+      EFS[(Amazon EFS)]
+      Cache[(Amazon ElastiCache)]
+      subgraph AZ1["Availability Zone 1"]
+        NAT1[NAT gateway]
+        Web1[web servers]
+        App1[application servers]
+        Primary[(primary database)]
+      end
+      subgraph AZ2["Availability Zone 2"]
+        NAT2[NAT gateway]
+        Web2[web servers]
+        App2[application servers]
+        Standby[(standby database)]
+      end
+    end
+  end
+  %% The servers are EC2 Instances and the databases are Amazon RDS.
+  %% Web1 and Web2 share one Auto Scaling group; App1 and App2 share another.
+  Client --> DNS
+  DNS --> WAF
+  WAF --> CDN
+  WAF --> WebALB
+  CDN --> S3
+  CDN --> ACM
+  WebALB --> ACM
+  WebALB --> Web1 & Web2
+  Web1 --> AppALB
+  Web2 --> AppALB
+  AppALB --> App1 & App2
+  App1 --> EFS
+  App1 --> Cache
+  App1 --> Primary
+  App2 --> Primary
+  Primary --> Cache
+  Primary --> Standby

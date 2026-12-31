@@ -1,0 +1,9 @@
+flowchart LR
+  App[Inspector App] --> Local[(SQLite on phone)]
+  App --> Sync[Sync API]
+  App --> Maps[Maps API]
+  Sync --> Auth[Auth0]
+  Sync --> Records[(Inspection Database)]
+  App --> Photos[(Photo Bucket)]
+  Sync --> Push[Push Service]
+  Push --> App

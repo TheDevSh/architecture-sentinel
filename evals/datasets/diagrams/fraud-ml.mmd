@@ -1,0 +1,28 @@
+flowchart LR
+  subgraph Online[Online scoring]
+    POS[Card Terminals] --> Auth[Authorization API]
+    Auth --> Scorer[Fraud Scoring Service, 6 replicas]
+    Scorer --> OnlineCode[Java feature code]
+    OnlineCode --> Redis[(Redis cluster)]
+    Scorer --> Model[/current-model.bin/]
+    Auth --> Decision[(Decision Store)]
+  end
+  subgraph Streaming[Stream processing]
+    Auth --> Kafka{{Kafka, 3 brokers}}
+    Kafka --> Flink[Flink aggregates]
+    Flink --> Redis
+    Kafka --> Lake[(S3 event lake)]
+  end
+  subgraph Training[Weekly training]
+    Lake --> SQLFeatures[SQL feature jobs]
+    Chargebacks[(Chargeback labels)] --> SQLFeatures
+    SQLFeatures --> TrainSet[(Training tables)]
+    TrainSet --> Trainer[Training job]
+    GPU[GPU node pool] -.-> Trainer
+    Trainer --> Model
+  end
+  subgraph Review[Analyst review]
+    Decision --> Queue[Case queue]
+    Queue --> Analysts[Analyst console]
+    Analysts --> Chargebacks
+  end

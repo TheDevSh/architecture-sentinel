@@ -1,5 +1,7 @@
 import logging
 
+from app.agents.keyword_rules import DATABASE, KeywordRule, review_with_rules
+from app.agents.overview import llm_overview, not_assessed
 from app.agents.scoring import score_from_findings
 from app.models.design_review import (
     DesignFinding,
@@ -9,8 +11,69 @@ from app.models.design_review import (
 from app.models.security_review import SecurityReviewLLMOutput
 from app.prompts.security_review import SECURITY_REVIEW_PROMPT
 from app.services.llm import invoke_diagram_prompt
+from app.services.standards import keep_known_standards
 
 logger = logging.getLogger(__name__)
+
+RULES = (
+    KeywordRule(
+        area="Authentication",
+        looked_for="A sign-in or identity mechanism.",
+        present=(
+            r"\bauth\b|\bauthenticat\w*|\bauthoriz\w*|\boauth2?\b|\boidc\b|\bsaml\b|"
+            r"\bjwt\b|\bsso\b|\bmfa\b|\biam\b|\bcognito\b|\bkeycloak\b|\bokta\b|\bauth0\b|"
+            r"\bentra\b|\bactive directory\b|\bldap\b|\bkerberos\b|\bpasskeys?\b|"
+            r"\bidentity (?:provider|server|service|platform)\b|\bsign(?:s|ed)?[- ]?in\b|"
+            r"\blog(?:s|ged)?[- ]?in\b"
+        ),
+        absent=r"\b(?:auth|authentication|sign ?in|log ?in|identity provider)\b",
+        problem=r"\bunauthenticated\b|\banyone can (?:call|access|use|reach|read|write)\b",
+        finding=DesignFinding(
+            severity="HIGH",
+            category="Security",
+            issue="The input says some access has no authentication.",
+            impact="Anyone who can reach it can use it.",
+            recommendation="Require sign-in through an identity provider before access.",
+            standards=["SEC-01"],
+        ),
+    ),
+    KeywordRule(
+        area="Encryption",
+        looked_for="HTTPS, TLS, or other encryption.",
+        present=r"\bhttps\b|\bm?tls\b|\bssl\b|\bwss\b|\bencrypt\w*|\bcertificate manager\b",
+        absent=r"\b(?:https|m?tls|ssl|encryption|encrypted)\b",
+        problem=r"\bunencrypted\b|\bplain ?text\b|\bplain http\b",
+        finding=DesignFinding(
+            severity="HIGH",
+            category="Security",
+            issue="The input says some traffic or data has no encryption.",
+            impact="Someone on the network or with access to storage could read it.",
+            recommendation="Use TLS for all traffic and encrypt sensitive data stores.",
+            standards=["SEC-05"],
+        ),
+    ),
+    KeywordRule(
+        area="Database exposure",
+        looked_for="A private network around the database, or a public route to it.",
+        applies_to=DATABASE,
+        present=(
+            r"\bprivate (?:\w+ )?(?:subnets?|networks?|link|endpoints?)\b|\bvpc\b|"
+            r"\bsecurity groups?\b|\bdatabase subnets?\b"
+        ),
+        problem=(
+            rf"^(?=.*{DATABASE}).*"
+            r"\b(?:public ip|publicly|exposed to the internet)\b"
+        ),
+        finding=DesignFinding(
+            severity="HIGH",
+            category="Security",
+            issue="The input says the database can be reached from a public network.",
+            impact="Attackers can try to reach the data directly.",
+            recommendation="Move the database to a private network and limit who can connect.",
+            standards=["SEC-03"],
+        ),
+    ),
+)
 
 
 class SecurityAgent:
@@ -20,9 +83,9 @@ class SecurityAgent:
             if response is not None:
                 return response
         except Exception as exc:
-            logger.warning("security-agent: LLM failed (%s), using rules", type(exc).__name__)
-        else:
-            logger.info("security-agent: LLM unavailable, using rules")
+            logger.warning("security-agent: LLM failed (%s), not assessed", type(exc).__name__)
+            return not_assessed("security", request)
+        logger.info("security-agent: LLM off, using rules")
         return self._rule_based_review(request)
 
     def _llm_review(self, request: DesignReviewRequest) -> DesignReviewResponse | None:
@@ -32,7 +95,7 @@ class SecurityAgent:
         if result is None:
             return None
 
-        findings = result.findings
+        findings = keep_known_standards("security", result.findings)
         score = score_from_findings(findings)
         logger.info(
             "security-agent: LLM review completed with %s finding(s)", len(findings)
@@ -42,60 +105,10 @@ class SecurityAgent:
             agent="security-agent",
             score=score,
             summary=f"LLM security review: {result.summary}",
+            overview=llm_overview("security", request, result, findings),
             findings=findings,
             recommendations=[finding.recommendation for finding in findings],
         )
 
     def _rule_based_review(self, request: DesignReviewRequest) -> DesignReviewResponse:
-        findings: list[DesignFinding] = []
-        diagram = (request.diagram_text or "").lower()
-        context = (request.context or "").lower()
-        text = f"{diagram} {context}"
-
-        auth_keywords = ("auth", "oauth", "jwt", "identity", "iam", "sso")
-        if not any(keyword in text for keyword in auth_keywords):
-            findings.append(
-                DesignFinding(
-                    severity="HIGH",
-                    category="Security",
-                    issue="No authentication mechanism is described.",
-                    impact="Unauthenticated access may expose APIs and data.",
-                    recommendation="Add an identity layer (OAuth2, JWT, or IAM) at the API gateway.",
-                )
-            )
-
-        if "https" not in text and "tls" not in text and "encryption" not in text:
-            findings.append(
-                DesignFinding(
-                    severity="MEDIUM",
-                    category="Security",
-                    issue="Transport or data encryption is not mentioned.",
-                    impact="Data may be exposed in transit or at rest.",
-                    recommendation="Enforce TLS for external traffic and encrypt sensitive data stores.",
-                )
-            )
-
-        if "database" in text and "private" not in text and "vpc" not in text:
-            findings.append(
-                DesignFinding(
-                    severity="HIGH",
-                    category="Security",
-                    issue="Database may be reachable outside a trusted network boundary.",
-                    impact="Direct database exposure increases breach risk.",
-                    recommendation="Place databases in private subnets with restricted security groups.",
-                )
-            )
-
-        score = score_from_findings(findings)
-        logger.info(
-            "security-agent: rule-based review completed with %s finding(s)",
-            len(findings),
-        )
-
-        return DesignReviewResponse(
-            agent="security-agent",
-            score=score,
-            summary=f"Rule-based security review found {len(findings)} issue(s).",
-            findings=findings,
-            recommendations=[finding.recommendation for finding in findings],
-        )
+        return review_with_rules("security", request, RULES)

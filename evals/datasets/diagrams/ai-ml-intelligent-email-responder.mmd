@@ -1,0 +1,73 @@
+flowchart LR
+  Refunds[Refunds]
+  Miles["Miles Inquiry / Accruals"]
+  Feedback["Compliments / Criticisms"]
+  Details[Personal details change]
+  Misc[Misc queries]
+  Exchange[Corporate email exchange]
+  SES[Amazon Simple Email Service]
+  Inbox[(Amazon S3)]
+  SNS[Amazon SNS]
+  Trigger[AWS Lambda]
+  Workflow["Email Responder Workflow"]
+  Comprehend[Amazon Comprehend]
+  Translate[Amazon Translate]
+  subgraph AmazonSageMaker["Amazon SageMaker"]
+    Intent[Intent Extraction Endpoints]
+    NBA[Next-best-action model endpoints]
+  end
+  Api[Amazon API Gateway]
+  ApiLambda[AWS Lambda]
+  Dynamo[(Amazon DynamoDB)]
+  Firehose[Amazon Kinesis Data Firehose]
+  subgraph EnterpriseDataLake["Enterprise Data Lake"]
+    LakeS3[(Amazon S3)]
+    Search[(Amazon Elasticsearch Service)]
+    Redshift[(Amazon Redshift)]
+  end
+  subgraph LabelingdataandTrainingmodels["Labeling data and Training models"]
+    Truth[Amazon SageMaker GroundTruth]
+    Models[Amazon SageMaker ML Models]
+  end
+  subgraph Analytics["Email Data analytics"]
+    Pinpoint[Amazon Pinpoint]
+    Athena[Amazon Athena]
+    QuickSight[Amazon QuickSight]
+  end
+  Sender["Amazon SES or other email platforms"]
+  High[[High priority queue]]
+  Normal[[Normal priority queue]]
+  HighLambda[AWS Lambda]
+  NormalLambda[AWS Lambda]
+  Rep[Customer Service Representative]
+  AutoReply[Response Email]
+  RepReply[Response Email]
+  Refunds & Miles & Feedback & Details & Misc --> Exchange
+  Exchange --> SES
+  SES --> Inbox
+  SES --> SNS
+  Inbox --> Workflow
+  SNS --> Trigger
+  Trigger --> Workflow
+  Workflow <-->|Sentiment and language| Comprehend
+  Workflow <--> Translate
+  Workflow <-->|Intent Extraction| AmazonSageMaker
+  Workflow <--> Api
+  Api <--> ApiLambda
+  ApiLambda <--> Dynamo
+  Workflow -->|Feeding Data Lake| Firehose
+  Firehose --> EnterpriseDataLake
+  EnterpriseDataLake -->|Data lookups for message enrichment| Workflow
+  EnterpriseDataLake -.-> LabelingdataandTrainingmodels
+  EnterpriseDataLake -->|Personalized Campaigns| Pinpoint
+  EnterpriseDataLake -->|Self service data discovery| Athena
+  EnterpriseDataLake --> QuickSight
+  Workflow -->|Auto response| Sender
+  Sender --> AutoReply
+  Workflow -->|Manual intervention| High
+  Workflow -->|Manual intervention| Normal
+  High --> HighLambda
+  Normal --> NormalLambda
+  HighLambda --> Rep
+  NormalLambda --> Rep
+  Rep --> RepReply

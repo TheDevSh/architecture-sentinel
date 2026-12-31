@@ -1,5 +1,16 @@
 import logging
 
+from app.agents.keyword_rules import (
+    ASYNC,
+    DATABASE,
+    DATABASE_COPY,
+    DATABASE_COPY_ABSENT,
+    DATABASE_SINGLE,
+    SYNCHRONOUS,
+    KeywordRule,
+    review_with_rules,
+)
+from app.agents.overview import llm_overview, not_assessed
 from app.agents.scoring import score_from_findings
 from app.models.design_agent_review import DesignAgentLLMOutput
 from app.models.design_review import (
@@ -9,8 +20,43 @@ from app.models.design_review import (
 )
 from app.prompts.design_review import DESIGN_REVIEW_PROMPT
 from app.services.llm import invoke_diagram_prompt
+from app.services.standards import keep_known_standards
 
 logger = logging.getLogger(__name__)
+
+RULES = (
+    KeywordRule(
+        area="Database redundancy",
+        looked_for="Whether the database has a second copy.",
+        applies_to=DATABASE,
+        present=DATABASE_COPY,
+        absent=DATABASE_COPY_ABSENT,
+        problem=DATABASE_SINGLE,
+        finding=DesignFinding(
+            severity="HIGH",
+            category="Availability",
+            issue="The input describes a single database instance or no standby.",
+            impact="Losing the database stops everything that depends on it.",
+            recommendation="Add a standby with automatic failover.",
+            standards=["DES-08"],
+        ),
+    ),
+    KeywordRule(
+        area="Asynchronous processing",
+        looked_for="A queue or events for work that does not need an immediate answer.",
+        present=ASYNC,
+        problem=SYNCHRONOUS,
+        present_wins=True,
+        finding=DesignFinding(
+            severity="MEDIUM",
+            category="Scalability",
+            issue="Work is described as synchronous, and no asynchronous step is shown.",
+            impact="A slow step holds up everything that waits for it.",
+            recommendation="Move work that can finish later behind a queue or events.",
+            standards=["DES-06"],
+        ),
+    ),
+)
 
 
 class DesignAgent:
@@ -20,9 +66,9 @@ class DesignAgent:
             if response is not None:
                 return response
         except Exception as exc:
-            logger.warning("design-agent: LLM failed (%s), using rules", type(exc).__name__)
-        else:
-            logger.info("design-agent: LLM unavailable, using rules")
+            logger.warning("design-agent: LLM failed (%s), not assessed", type(exc).__name__)
+            return not_assessed("design", request)
+        logger.info("design-agent: LLM off, using rules")
         return self._rule_based_review(request)
 
     def _llm_review(self, request: DesignReviewRequest) -> DesignReviewResponse | None:
@@ -32,7 +78,7 @@ class DesignAgent:
         if result is None:
             return None
 
-        findings = result.findings
+        findings = keep_known_standards("design", result.findings)
         score = score_from_findings(findings)
         logger.info(
             "design-agent: LLM review completed with %s finding(s)", len(findings)
@@ -42,46 +88,10 @@ class DesignAgent:
             agent="design-agent",
             score=score,
             summary=f"LLM design review: {result.summary}",
+            overview=llm_overview("design", request, result, findings),
             findings=findings,
             recommendations=[finding.recommendation for finding in findings],
         )
 
     def _rule_based_review(self, request: DesignReviewRequest) -> DesignReviewResponse:
-        findings: list[DesignFinding] = []
-        diagram = (request.diagram_text or "").lower()
-
-        if "database" in diagram and diagram.count("database") == 1:
-            findings.append(
-                DesignFinding(
-                    severity="HIGH",
-                    category="Availability",
-                    issue="Architecture appears to rely on a single database.",
-                    impact="Database failure may impact the entire system.",
-                    recommendation="Consider replicas, failover, backups, and service-owned data boundaries.",
-                )
-            )
-
-        if "queue" not in diagram and "kafka" not in diagram:
-            findings.append(
-                DesignFinding(
-                    severity="MEDIUM",
-                    category="Scalability",
-                    issue="No asynchronous processing component is visible.",
-                    impact="Traffic spikes may directly overload downstream services.",
-                    recommendation="Consider queues or event streaming for heavy or retryable workflows.",
-                )
-            )
-
-        score = score_from_findings(findings)
-        logger.info(
-            "design-agent: rule-based review completed with %s finding(s)",
-            len(findings),
-        )
-
-        return DesignReviewResponse(
-            agent="design-agent",
-            score=score,
-            summary=f"Rule-based design review found {len(findings)} issue(s).",
-            findings=findings,
-            recommendations=[finding.recommendation for finding in findings],
-        )
+        return review_with_rules("design", request, RULES)

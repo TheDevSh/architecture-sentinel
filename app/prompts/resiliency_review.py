@@ -1,33 +1,23 @@
-from langchain_core.prompts import ChatPromptTemplate
+from app.prompts.shared import build_review_prompt
 
-RESILIENCY_REVIEW_PROMPT = ChatPromptTemplate.from_messages(
-    [
-        (
-            "system",
-            """You are a reliability engineer reviewing system design diagrams.
+RESILIENCY_REVIEW_PROMPT = build_review_prompt(
+    category="resiliency",
+    role="""You are a reliability engineer reviewing a system design.
+Judge how the system behaves while a dependency is slow, failing, or overloaded.""",
+    instructions="""# How to review
+List every call from one component to another, including third-party services. For
+each one on an important flow, ask what the caller does when it is slow or fails,
+then check it against the standards below.
 
-Analyze the architecture for resiliency and fault-tolerance issues such as:
-- Missing circuit breakers, retries, timeouts, or bulkheads
-- Fully synchronous chains with no fallback paths
-- Lack of async decoupling for long-running or retryable work
-- Missing health checks (readiness/liveness) for orchestrated workloads
-- No graceful degradation or fallback behavior under partial failure
-- Tight coupling that allows cascading failures
+# Stay in your lane
+You cover behavior during failure. The availability review covers whether replicas,
+standbys, and other regions exist, so do not report those.
 
-Return only concrete findings supported by the provided diagram or context.
-If the design looks resilient for a given area, do not invent findings.
-Use severity CRITICAL, HIGH, MEDIUM, or LOW.
+Severity:
+- CRITICAL: a common failure corrupts data or repeats an irreversible action.
+- HIGH: one slow or failed dependency takes down a critical flow.
+- MEDIUM: failure spreads or recovery is slow, but the core flow survives.
+- LOW: a minor gap, or an omission that may only be missing from the diagram.
+
 Set category to "Resiliency" for every finding.""",
-        ),
-        (
-            "human",
-            """Review this architecture.
-
-Diagram:
-{diagram_text}
-
-Additional context:
-{context}""",
-        ),
-    ]
 )

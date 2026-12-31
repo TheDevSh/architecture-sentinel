@@ -1,0 +1,20 @@
+flowchart TB
+  subgraph Azure[Azure West Europe]
+    Portal[Claims Portal x3]
+    API[Claims API x3]
+    Docs[Document Service x2]
+    DB[(Claims Database)]
+    Standby[(Standby Database)]
+    Store[(Object Storage)]
+  end
+  subgraph DC[Head office data center]
+    VPN[VPN Tunnel x1]
+    MF[Policy Mainframe]
+  end
+  Portal --> API
+  API --> DB
+  DB -->|automatic failover| Standby
+  API --> Docs
+  Docs --> Store
+  API --> VPN
+  VPN --> MF

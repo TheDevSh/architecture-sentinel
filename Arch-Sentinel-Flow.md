@@ -13,7 +13,7 @@ It is also a teaching app for agentic design:
 - **LangChain** handles one agent's prompt, model call, and structured output.
 - **LangGraph** handles full-review orchestration: fan-out, shared state, and aggregation.
 - **Rule-based checks** run before expensive LLM calls.
-- Each specialist can fall back to keyword review when the LLM path is unavailable.
+- Keyword review is used only when AI is off. When AI is on, a failed specialist is marked not assessed.
 
 Treat LLM findings as a first-pass review aid. Human review is still required for security-critical systems.
 
@@ -63,14 +63,15 @@ flowchart TD
     Image -->|Yes| Parse[Extract text from image]
     Image -->|No| Combine[Use diagram_text]
     Parse --> Combine2[Combine pasted text and image text]
-    Combine --> Rules[Rule-based diagram validator]
-    Combine2 --> Rules
-    Rules -->|Fail| E422b[HTTP 422 validation payload]
-    Rules -->|Pass| LLMVal{LLM validator requested and available?}
-    LLMVal -->|Yes| Semantic[LLM diagram validator]
-    LLMVal -->|No| Route
-    Semantic -->|Fail| E422b
+    Combine --> AI{AI on?}
+    Combine2 --> AI
+    AI -->|Yes| Semantic[LLM diagram validator]
+    AI -->|No| Rules[Rule-based diagram validator]
+    Semantic -->|Call failed| E503[HTTP 503]
+    Semantic -->|Not an architecture| E422b
+    Rules -->|Fail| E422b
     Semantic -->|Pass| Route{Which endpoint?}
+    Rules -->|Pass| Route
     Route -->|/design /cost /security| One[Single specialist agent]
     Route -->|/full| Full[LangGraph orchestrator]
     One --> Out1[DesignReviewResponse]
@@ -80,11 +81,11 @@ flowchart TD
 ### Step details
 
 1. The UI or an API client posts JSON to a review endpoint.
-2. Pydantic validates `DesignReviewRequest`. At least one of `diagram_text` or `diagram_image_base64` is required.
+2. Pydantic validates `DesignReviewRequest`. At least one of `diagram_text`, `diagram_image_base64`, or `image_text` is required.
 3. If `diagram_text` is present, it must be Mermaid flowchart/C4, PlantUML, Graphviz DOT, or arrow notation. Unsupported text is rejected before image parsing.
 4. If an image is present, `app/services/image_parser.py` extracts text. When both text and image are sent, the image text is appended under a `[From image]` marker. Image-only uploads skip the text format gate.
-5. `DiagramValidationPipeline` always runs `RuleBasedDiagramValidator`.
-6. The optional LLM validator runs only when the rule-based check passed **and** `use_llm_validator` or `USE_LLM_VALIDATOR` is true.
+5. When AI is on, `LLMDiagramValidator` alone decides whether the input is an architecture. If the call fails, the API returns HTTP `503`.
+6. When AI is off, `RuleBasedDiagramValidator` decides instead.
 7. Invalid diagrams return HTTP `422`. Specialist agents are not called.
 8. `/design`, `/cost`, and `/security` call one agent. `/full` goes through `ReviewOrchestrator`.
 9. The API returns JSON. The UI renders scores, findings, and recommendations after escaping API text.
@@ -100,25 +101,21 @@ flowchart TD
     Fmt -->|Supported| HasImg{Image present?}
     HasText -->|No| HasImg
     HasImg -->|Yes| Decode[Decode base64 or data URL]
-    Decode --> Vision{llm_enabled?}
+    Decode --> Vision{AI on?}
     Vision -->|Yes| VLLM[Vision LLM extraction]
     VLLM -->|Success| Text[diagram_text]
-    VLLM -->|Failure| OCR[RapidOCR + Pillow]
-    Vision -->|No| OCR
+    VLLM -->|Call failed| Err
+    Vision -->|No| OCR[RapidOCR + Pillow]
     OCR --> Text
     HasImg -->|No| Text
-    Text --> RB[RuleBasedDiagramValidator]
-    RB --> Pass{score >= 55 and >= 2 keywords?}
-    Pass -->|No| Reject[is_valid = false]
-    Pass -->|Yes| WantLLM{use_llm_validator?}
-    WantLLM -->|No| Accept[PreparedReviewInput]
-    WantLLM -->|Yes| Avail{LLM validator available?}
-    Avail -->|No| Note[Keep rule-based result and add reason]
-    Avail -->|Yes| LV[LLMDiagramValidator]
-    LV -->|LLM failure| Note
-    Note --> Accept
-    LV --> Merge[AND validity, min score, merge reasons]
-    Merge --> Accept
+    Text --> On{AI on?}
+    On -->|Yes| LV[LLMDiagramValidator]
+    On -->|No| RB[RuleBasedDiagramValidator]
+    LV -->|Call failed| Err[ai_error, HTTP 503]
+    LV -->|Valid| Accept[PreparedReviewInput]
+    LV -->|Invalid| Reject[is_valid = false]
+    RB -->|score >= 55, recognizable parts, not code| Accept
+    RB -->|Otherwise| Reject
 ```
 
 ### Diagram format gate
@@ -141,12 +138,12 @@ Markdown fences such as ```` ```mermaid ```` are unwrapped. Sequence, class, pie
 | Check | Effect |
 |---|---|
 | Text shorter than 20 characters | −40 |
-| Fewer than 2 architecture keywords | −30 |
+| Boxes not recognizable as parts of a software system | −30 |
 | No relationship markers such as `->`, `calls`, `connects` | −20 |
 | Source-code patterns such as `def`, `class`, `import` | −35 |
 | Low-level UML wording such as `class diagram` or `uml sequence` | −25 |
 
-The diagram passes only when the score is at least **55** and at least **2** architecture keywords are present.
+The diagram passes only when the score is at least **55**, the boxes are recognizable as a software system (two parts including a technical one, or a chain of named services), and the text is not code.
 
 ### Image parsing
 
@@ -154,15 +151,14 @@ Images arrive as base64 JSON. A `data:image/...;base64,` prefix is accepted.
 
 | Condition | Parser |
 |---|---|
-| `llm_enabled(review_depth)` is true | Vision LLM first; OCR if the vision call fails |
-| `llm_enabled(review_depth)` is false | Local OCR via `rapidocr-onnxruntime` and Pillow |
+| AI on | Vision LLM. If the call fails, HTTP `503`; OCR is not used |
+| AI off | Local OCR via `rapidocr-onnxruntime` and Pillow |
 
-`llm_enabled(review_depth)` requires `USE_LLM_REIVEWS` and the selected provider's
-key: `OPENAI_API_KEY` for Basic and Standard, `ANTHROPIC_API_KEY` for Deep.
+AI is on when `USE_LLM_REVIEWS` is true. The chosen provider also needs a key.
 
 ### After validation
 
-`to_agent_request()` rebuilds the request with the prepared `diagram_text`, original `context` and `review_depth`, no image payload, and `use_llm_validator=False`. Agents therefore review extracted text only.
+`to_agent_request()` rebuilds the request with the prepared `diagram_text`, original `context` and `review_depth`, and no image payload. Agents therefore review extracted text only.
 
 ## Review routing
 
@@ -215,7 +211,7 @@ flowchart TD
 | `standard` | `design`, `security`, `cost`, `availability`, `resiliency` |
 | `deep` | Same five agents as `standard` today |
 
-Deep uses Claude Opus by default without adding more specialists.
+Deep uses a stronger model without adding more specialists.
 
 Selected agents run in parallel through LangGraph `Send`. Per-agent results merge with an annotated dict reducer. The aggregator then:
 
@@ -239,8 +235,9 @@ flowchart TD
     In[Prepared diagram_text + context + review_depth] --> Enabled{LLM enabled?}
     Enabled -->|Yes| Call[LangChain structured output]
     Call -->|Success| Score[score_from_findings]
-    Call -->|Exception| Rules[Rule-based review]
-    Enabled -->|No| Rules
+    Call -->|Exception| None[Not assessed, no score]
+    None --> Out
+    Enabled -->|No| Rules[Rule-based review]
     Rules --> Score
     Score --> Out[DesignReviewResponse]
 ```
@@ -251,18 +248,18 @@ When the LLM path is enabled, each agent builds:
 ChatPromptTemplate | chat_model.with_structured_output(...)
 ```
 
-All agents in a request share its model from `get_chat_model(review_depth)`.
-OpenAI uses `temperature=0`; Claude uses default sampling and native JSON
-structured outputs. Vision extraction and optional semantic validation use the
+All agents in a request share its model from `get_chat_model(provider, review_depth)`.
+Each depth has a fixed effort level; Claude uses native JSON
+structured outputs. Vision extraction and the architecture check use the
 same model tier. Specialization comes from prompts and output schemas.
 
-| Agent | Concern | Rule-based fallback looks for |
+| Agent | Concern | With AI off, rules look for |
 |---|---|---|
-| Design | Structure, coupling, scale, data flow | Single database; missing queue/Kafka |
-| Security | Auth, encryption, network exposure | Missing auth keywords; missing TLS/encryption; database without private/VPC wording |
+| Design | Structure, coupling, scale, data flow | Input says the database is a single instance, or work is synchronous with no queue or events |
+| Security | Auth, encryption, network exposure | Input says there is no authentication, no encryption, or a public database |
 | Cost | Spend and capacity | Multiple databases; missing cache/CDN; missing autoscale/serverless |
-| Availability | Failover and recovery | Missing load balancer; database without replica/failover; missing multi-region wording |
-| Resiliency | Fault isolation | Missing retry/timeout/circuit breaker; fully synchronous flow; missing health checks |
+| Availability | Failover and recovery | Input says there is no load balancer, a single database instance, or a single region or site |
+| Resiliency | Fault isolation | Input says there are no timeouts, retries, or health checks, or that work is synchronous |
 
 LLM prompts instruct each agent to stay inside its concern, analyze only the provided diagram and context, and avoid inventing findings for areas that look fine.
 
@@ -286,10 +283,11 @@ Used by `POST /api/v1/reviews/design`, `/cost`, `/security`, and `/full`.
 |---|---|---|---|---|
 | `diagram_text` | string or null | One of text or image | `null` | Mermaid, PlantUML, Graphviz DOT, or arrow-notation architecture diagram |
 | `diagram_image_base64` | string or null | One of text or image | `null` | Raw base64 or a data URL |
+| `fresh` | boolean | No | `false` | Ask the AI again instead of reusing earlier answers |
+| `image_text` | string or null | No | `null` | Text from `/read-image` after the user checked it; used instead of the image |
 | `diagram_image_media_type` | string | No | `image/png` | Used when the payload is not a data URL |
 | `context` | string or null | No | `null` | Extra system context such as traffic or data sensitivity |
 | `review_depth` | `basic` \| `standard` \| `deep` | No | `standard` | Selects the LLM model and, on `/full`, the specialists |
-| `use_llm_validator` | boolean or null | No | `null` | `null` falls back to `USE_LLM_VALIDATOR` |
 
 The UI can send:
 
@@ -298,7 +296,6 @@ The UI can send:
 - An image file: PNG, JPEG, WebP, or GIF
 - Review type: `full`, `design`, `security`, or `cost`
 - Review depth: `basic`, `standard`, or `deep`
-- Optional LLM diagram validator checkbox
 
 Example architecture text that the current validator accepts:
 
@@ -320,19 +317,21 @@ Client -> API Gateway -> Order Service -> PostgreSQL
 
 | Variable | Default | Role |
 |---|---|---|
-| `OPENAI_API_KEY` | unset | Required for Basic and Standard LLM calls |
-| `ANTHROPIC_API_KEY` | unset | Required for Deep LLM calls |
-| `OPENAI_MODEL_BASIC` | `gpt-4o-mini` | Model for Basic reviews |
-| `OPENAI_MODEL_STANDARD` | `gpt-4o` | Model for Standard reviews; falls back to `OPENAI_MODEL` if set |
-| `ANTHROPIC_MODEL_DEEP` | `claude-opus-5-6` | Model for Deep reviews |
-| `USE_LLM_REIVEWS` | `false` | Master switch for LLM reviews, vision parsing, and the LLM validator |
-| `USE_LLM_VALIDATOR` | `false` | Default for the optional semantic diagram validator |
+| `OPENAI_API_KEY` | unset | Enables OpenAI. AI review needs at least one key |
+| `ANTHROPIC_API_KEY` | unset | Enables Claude. AI review needs at least one key |
+| `OPENAI_MODEL_BASIC` | `gpt-6-luna` | OpenAI model for Basic |
+| `OPENAI_MODEL_STANDARD` | `gpt-6.1-terra` | OpenAI model for Standard |
+| `OPENAI_MODEL_DEEP` | `gpt-6.2-sol` | OpenAI model for Deep |
+| `ANTHROPIC_MODEL_BASIC` | `claude-haiku-5-5` | Claude model for Basic |
+| `ANTHROPIC_MODEL_STANDARD` | `claude-sonnet-5-6` | Claude model for Standard |
+| `ANTHROPIC_MODEL_DEEP` | `claude-opus-5-6` | Claude model for Deep |
+| `USE_LLM_REVIEWS` | `false` | Master switch for LLM reviews, vision parsing, and the LLM validator |
 
-Startup requires both keys to be nonblank, even if LLM reviews are disabled.
+With AI on, startup requires at least one key.
 It checks presence without calling either provider.
 
 Without the LLM path, agents use rule-based checks and image parsing uses local OCR.
-Deep never falls back to OpenAI.
+The app never switches provider by itself.
 
 ## Produced outputs
 
@@ -393,7 +392,8 @@ Returned by `/full`.
 | Missing both `diagram_text` and `diagram_image_base64` | 422 | FastAPI/Pydantic `detail` list |
 | Invalid `review_depth` or other schema errors | 422 | FastAPI/Pydantic `detail` list |
 | Pasted text is not a supported diagram format, or input fails architecture validation | 422 | `detail.message`, `detail.validation`, `detail.image_parsed` |
-| Image base64 cannot be decoded, or OCR/vision extraction fails | 500 | Unhandled server error in the current code |
+| AI is on but the image-reading or architecture check call fails | 503 | `detail` message |
+| Image cannot be decoded or is an unsupported type, or OCR finds no text | 422 | `detail.message`, `detail.validation`, `detail.image_parsed` |
 
 Example validation rejection:
 
@@ -441,13 +441,13 @@ API text is inserted into the DOM only after `escapeHtml()`.
 frontend/                     Demo UI
 app/main.py                   FastAPI app, static UI, router wiring
 app/config.py                 .env loading and LLM flags
-app/api/routes/reivew_apis.py Review endpoints
+app/api/routes/review_apis.py Review endpoints
 app/services/review_prep.py   Validate-or-422 gate
 app/services/image_parser.py  Vision LLM or OCR
 app/services/llm.py           Shared model routing and structured calls
-app/validators/pipeline.py    Image parse + rule validator + optional LLM validator
+app/validators/pipeline.py    Image parse + LLM validator, or rule validator when AI is off
 app/validators/rule_based.py  Deterministic architecture checks
-app/validators/llm_validator.py Optional semantic diagram check
+app/validators/llm_validator.py Architecture check when AI is on
 app/agents/orchestrator.py    LangGraph full review
 app/agents/*_agent.py         Specialist reviewers
 app/agents/scoring.py         Score and severity sort
@@ -461,5 +461,4 @@ app/models/                   Request, response, and LLM output schemas
 - There is no persistence. Each review is independent.
 - `/full` with `deep` currently runs the same agents as `standard`.
 - Availability and resiliency reviews are available through `/full`, not as single-concern routes.
-- Rule-based agents are keyword heuristics. They can miss issues that an LLM review would catch, and they can flag missing keywords even when the design is otherwise sound.
-- Image decode and OCR failures currently surface as HTTP 500 rather than a structured 422.
+- Rule-based agents are keyword heuristics. They report only problems the input states, so they miss issues that an LLM review would catch. Areas the input does not mention are marked not assessed.

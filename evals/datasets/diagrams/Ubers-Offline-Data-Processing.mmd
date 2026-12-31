@@ -1,0 +1,48 @@
+flowchart LR
+  Phone[Uber]
+  Micro[Microservices]
+  Mobile[Mobile Events]
+  Backend[Backend Events]
+  MobileStore[(Mobile Events)]
+  BackendStore[(Backend Events)]
+  Warehouse[("Rider Data Warehouse")]
+  subgraph Shortcuts["Query Engine: ride shortcut analysis"]
+    Home[(Home Screen)]
+    Shortcut[(Ride Shortcut)]
+    Funnel["Are ride shortcut improving user experience and driving more conversion?"]
+  end
+  subgraph Benefits["Query Engine: benefits analysis"]
+    Rewards[(Trip rewards)]
+    Eats[(Eats free delivery)]
+    Tier[(Tier benefits)]
+    Promo[(Fact promo)]
+    Cost[(Reward cost)]
+    Currency[(Currency conversion)]
+    Redemption[(Fact benefit redemption)]
+    Useful["How useful the benefits program is for the user?"]
+  end
+  subgraph Airports["Query Engine: airport analysis"]
+    Session[(Session)]
+    Finance[(Finance)]
+    Trips[(Trips)]
+    Airport[(Dim airport)]
+    AirportFacts[(Airport analytics)]
+    Recovery["What is recovery rate in Uber airport trips after covid?"]
+  end
+  %% The phone and the two event stores have no name in the picture.
+  Phone --> Micro
+  Phone --> Mobile
+  Micro --> Backend
+  Mobile --> MobileStore
+  Backend --> BackendStore
+  MobileStore --> Warehouse
+  BackendStore --> Warehouse
+  Warehouse --> Home & Shortcut
+  Home & Shortcut --> Funnel
+  Warehouse --> Rewards & Eats & Tier & Promo & Cost & Currency
+  Rewards & Eats & Tier & Promo & Cost & Currency --> Redemption
+  Redemption --> Useful
+  Warehouse --> Session & Finance & Trips & Airport
+  Session & Finance & Trips & Airport --> AirportFacts
+  AirportFacts --> Recovery
+  Funnel & Useful & Recovery -->|Decisions made by Data Scientists using ML model| Phone

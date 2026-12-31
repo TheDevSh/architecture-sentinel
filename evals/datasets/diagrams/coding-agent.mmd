@@ -1,0 +1,33 @@
+flowchart TB
+  Dev([Developer]) --> CLI[Terminal client]
+  Dev --> Web[Web console]
+  Web --> SSO[Company SSO]
+  CLI --> SSO
+  CLI --> Session[Session API]
+  Web --> Session
+
+  subgraph Harness[Agent harness]
+    Session --> Loop[Control loop]
+    Loop --> Context[Context manager]
+    Context --> Memory[(Project memory)]
+    Loop --> Client[Model client]
+    Client --> Loop
+    Loop --> Router[Tool router]
+    Router --> Shell[Shell tool]
+    Router --> Files[File tool]
+    Router --> Browser[Web browsing tool]
+    Router --> Deploy[Deploy tool]
+    Loop --> Planner[Planner agent]
+    Loop --> Reviewer[Reviewer agent]
+    Planner --> Client
+    Reviewer --> Client
+  end
+
+  Client -->|HTTPS| Primary[Primary model API]
+  Client -->|on failure| Backup[Backup model API]
+  Session --> Store[(Session database, replicated)]
+  Loop --> Traces[(Trace store)]
+  Shell --> Host[Shared build host]
+  Files --> Host
+  Browser --> Internet((Public websites))
+  Deploy --> Prod[Production cluster]

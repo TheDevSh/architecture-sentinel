@@ -1,9 +1,13 @@
 import logging
 
-from app.config import USE_LLM_VALIDATOR_DEFAULT
+from app import config
 from app.models.design_review import DesignReviewRequest
 from app.models.validation import DiagramValidationResult, PreparedReviewInput
-from app.services.image_parser import parse_architecture_image
+from app.services.image_parser import (
+    ImageAIError,
+    ImageInputError,
+    parse_architecture_image,
+)
 from app.validators.formats import check_diagram_format
 from app.validators.llm_validator import LLMDiagramValidator
 from app.validators.rule_based import RuleBasedDiagramValidator
@@ -16,8 +20,7 @@ class DiagramValidationPipeline:
     Prepare review input:
     1. Restrict pasted diagram_text to a supported format
     2. Parse image to text when needed
-    3. Run in-house rule-based validator
-    4. Optionally run LLM validator
+    3. Decide whether it is an architecture: the LLM when AI is on, otherwise rules
     """
 
     def __init__(self) -> None:
@@ -36,12 +39,13 @@ class DiagramValidationPipeline:
             if not format_gate.is_valid:
                 logger.info(
                     "validation-pipeline: diagram format rejected; "
-                    "skipping image parse, LLM validator, and specialist agents"
+                    "skipping image parse, validation, and specialist agents"
                 )
                 return PreparedReviewInput(
                     diagram_text=user_text,
                     context=request.context,
                     review_depth=request.review_depth,
+                    provider=request.provider,
                     validation=DiagramValidationResult(
                         is_valid=False,
                         score=0,
@@ -53,65 +57,71 @@ class DiagramValidationPipeline:
                     image_parsed=False,
                 )
 
-        if request.diagram_image_base64:
+        image_text = (request.image_text or "").strip()
+        if request.diagram_image_base64 and not image_text:
             logger.info("validation-pipeline: parsing architecture image")
-            parsed = parse_architecture_image(
-                request.diagram_image_base64,
-                request.diagram_image_media_type,
-                review_depth=request.review_depth,
-            )
+            try:
+                image_text = parse_architecture_image(
+                    request.diagram_image_base64,
+                    review_depth=request.review_depth,
+                    provider=request.provider,
+                )
+            except (ImageInputError, ImageAIError) as exc:
+                logger.info("validation-pipeline: image not read; skipping review")
+                return PreparedReviewInput(
+                    diagram_text=user_text,
+                    context=request.context,
+                    review_depth=request.review_depth,
+                    provider=request.provider,
+                    validation=DiagramValidationResult(
+                        is_valid=False, score=0, reasons=[str(exc)], validator="pipeline"
+                    ),
+                    image_error=str(exc),
+                    ai_error=str(exc) if isinstance(exc, ImageAIError) else None,
+                )
+
+        if image_text:
             image_parsed = True
             if diagram_text:
-                diagram_text = f"{diagram_text}\n\n[From image]\n{parsed}"
+                diagram_text = f"{diagram_text}\n\n[From image]\n{image_text}"
             else:
-                diagram_text = parsed
+                diagram_text = image_text
 
         prepared_request = request.model_copy(
-            update={"diagram_text": diagram_text, "diagram_image_base64": None}
+            update={"diagram_text": diagram_text, "diagram_image_base64": None, "image_text": None}
         )
 
-        rule_result = self._rule_validator.validate(
-            prepared_request,
-            format_source=user_text or None,
-            require_format=bool(user_text),
-        )
-        reasons = list(rule_result.reasons)
-        score = rule_result.score
-        is_valid = rule_result.is_valid
-        detected_format = rule_result.detected_format
-
-        use_llm = (
-            request.use_llm_validator
-            if request.use_llm_validator is not None
-            else USE_LLM_VALIDATOR_DEFAULT
-        )
-
-        if is_valid and use_llm:
-            llm_result = self._llm_validator.validate(prepared_request)
-            if llm_result is not None:
-                reasons.extend(llm_result.reasons)
-                score = min(score, llm_result.score)
-                is_valid = is_valid and llm_result.is_valid
-            else:
-                reasons.append(
-                    "LLM validator requested but unavailable; "
-                    "continuing with rule-based result only."
+        ai_error: str | None = None
+        if config.USE_LLM_REVIEWS:
+            # AI decides alone. A failed call is an error, not a reason to use rules.
+            result = self._llm_validator.validate(prepared_request)
+            if result is None:
+                why = config.why_ai_failed(request.provider, request.review_depth)
+                ai_error = (
+                    f"AI could not check this diagram because {why}. "
+                    "Try again, or choose another AI provider or depth."
                 )
-        elif not is_valid:
-            logger.info(
-                "validation-pipeline: rule-based validation failed; "
-                "skipping LLM validator and specialist agents"
+                result = DiagramValidationResult(
+                    is_valid=False, score=0, reasons=[ai_error]
+                )
+            detected_format = (
+                check_diagram_format(user_text).detected_format if user_text else "image"
             )
         else:
-            reasons.append("LLM validator not requested.")
+            result = self._rule_validator.validate(
+                prepared_request,
+                format_source=user_text or None,
+                require_format=bool(user_text),
+                image_text=image_text or None,
+            )
+            detected_format = result.detected_format
 
-        validation = DiagramValidationResult(
-            is_valid=is_valid,
-            score=score,
-            reasons=reasons,
-            validator="pipeline",
-            diagram_text=diagram_text,
-            detected_format=detected_format,
+        validation = result.model_copy(
+            update={
+                "validator": "pipeline",
+                "diagram_text": diagram_text,
+                "detected_format": detected_format,
+            }
         )
         logger.info(
             "validation-pipeline: is_valid=%s score=%s image_parsed=%s",
@@ -122,8 +132,11 @@ class DiagramValidationPipeline:
 
         return PreparedReviewInput(
             diagram_text=diagram_text,
-            context=request.context,
+            context=(request.context or "").strip() or None,
             review_depth=request.review_depth,
+            provider=request.provider,
             validation=validation,
             image_parsed=image_parsed,
+            ai_error=ai_error,
+            image_text_checked=bool((request.image_text or "").strip()),
         )

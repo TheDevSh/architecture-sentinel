@@ -2,41 +2,42 @@ import unittest
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
+from langchain_core.globals import get_llm_cache
 
 from app import config
 from app.main import app
 
 
 class StartupTests(unittest.TestCase):
-    def test_startup_rejects_missing_or_blank_keys(self) -> None:
-        cases = (
-            ("", "test-anthropic", ("OPENAI_API_KEY",)),
-            ("test-openai", " \t", ("ANTHROPIC_API_KEY",)),
-            ("", "", ("OPENAI_API_KEY", "ANTHROPIC_API_KEY")),
-        )
-        for enabled in (False, True):
-            for openai_key, anthropic_key, missing in cases:
-                with (
-                    self.subTest(llm_enabled=enabled, missing=missing),
-                    patch.multiple(
-                        config,
-                        USE_LLM_REIVEWS=enabled,
-                        OPENAI_API_KEY=openai_key,
-                        ANTHROPIC_API_KEY=anthropic_key,
-                    ),
-                    self.assertRaisesRegex(
-                        RuntimeError,
-                        f"missing required provider keys: {', '.join(missing)}\\.",
-                    ),
-                ):
-                    with TestClient(app):
-                        self.fail("Startup should have failed")
+    def start(self, enabled: bool, openai_key: str, anthropic_key: str) -> None:
+        with (
+            patch.multiple(
+                config,
+                USE_LLM_REVIEWS=enabled,
+                OPENAI_API_KEY=openai_key,
+                ANTHROPIC_API_KEY=anthropic_key,
+            ),
+            TestClient(app) as client,
+        ):
+            self.assertEqual(client.get("/health/").status_code, 200)
+
+    def test_ai_needs_at_least_one_key(self) -> None:
+        with self.assertRaisesRegex(RuntimeError, "no provider key is set"):
+            self.start(True, "", " \t")
+        self.start(True, "test-openai", "")
+        self.start(True, "", "test-anthropic")
+        self.start(False, "", "")
+
+    def test_same_input_is_answered_once(self) -> None:
+        with TestClient(app):
+            self.assertIsNotNone(get_llm_cache())
+        self.assertIsNone(get_llm_cache())
 
     def test_startup_accepts_both_keys_and_keeps_rule_mode(self) -> None:
         with (
             patch.multiple(
                 config,
-                USE_LLM_REIVEWS=False,
+                USE_LLM_REVIEWS=False,
                 OPENAI_API_KEY="test-openai",
                 ANTHROPIC_API_KEY="test-anthropic",
             ),
@@ -48,7 +49,6 @@ class StartupTests(unittest.TestCase):
                 json={
                     "diagram_text": "Client -> API Gateway -> API Service -> Database",
                     "review_depth": "deep",
-                    "use_llm_validator": True,
                 },
             )
         self.assertEqual(response.status_code, 200, response.text)

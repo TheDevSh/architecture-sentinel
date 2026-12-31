@@ -1,0 +1,26 @@
+flowchart LR
+  Viewer[Viewer] -->|HTTPS| CDN[Global CDN]
+  Creator[Creator] -->|HTTPS| CDN
+  CDN --> DNS[Health-checked DNS]
+  DNS --> LB1[Load Balancer EU]
+  DNS --> LB2[Load Balancer US]
+  subgraph EU[Region EU, active]
+    LB1 --> API1[Video API, autoscaled]
+    API1 --> Cache1[(Metadata Cache)]
+    API1 --> DB1[(Metadata Database)]
+    API1 --> Jobs1[Transcode Queue]
+    Jobs1 --> Work1[Transcode Workers, spot]
+    Work1 --> Media1[(Media Storage)]
+  end
+  subgraph US[Region US, active]
+    LB2 --> API2[Video API, autoscaled]
+    API2 --> Cache2[(Metadata Cache)]
+    API2 --> DB2[(Metadata Database)]
+    API2 --> Jobs2[Transcode Queue]
+    Jobs2 --> Work2[Transcode Workers, spot]
+    Work2 --> Media2[(Media Storage)]
+  end
+  API1 --> IdP[Identity Provider]
+  API2 --> IdP
+  DB1 <-->|replication| DB2
+  Media1 <-->|replication| Media2

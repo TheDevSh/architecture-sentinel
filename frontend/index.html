@@ -3,116 +3,148 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>Arch Sentinel</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="/static/styles.css" />
   </head>
   <body>
-    <div class="page">
-      <header class="brand">
-        <p class="brand-mark">Arch Sentinel</p>
-        <p class="brand-sub">
-          Upload a diagram image or paste Mermaid, PlantUML, Graphviz, or
-          arrow-notation architecture text, then run the multi-agent analysis.
+    <header class="masthead">
+      <div class="wrap">
+        <h1>Architecture Sentinel</h1>
+        <p>
+          Paste or upload a system design and get a first-pass review of its
+          structure, security, cost risks, availability, and resiliency.
         </p>
-      </header>
+      </div>
+    </header>
 
-      <main class="layout">
-        <form id="review-form" class="panel" novalidate>
-          <label class="field">
-            <span>Architecture diagram text</span>
-            <textarea
-              id="diagram-text"
-              name="diagram_text"
-              rows="8"
-              placeholder="flowchart LR&#10;  Client --> APIGateway[API Gateway]&#10;  APIGateway --> OrderService[Order Service]&#10;  OrderService --> PostgreSQL"
-            ></textarea>
-            <p class="hint">
-              Accepted text formats: Mermaid flowchart/C4, PlantUML, Graphviz
-              DOT, or arrow notation such as
-              <code>Client -&gt; API Gateway -&gt; Order Service</code>.
-              Image-only uploads are still allowed.
-            </p>
-          </label>
+    <main class="wrap">
+      <form id="review-form" class="panel form-grid" novalidate>
+        <div class="field diagram-field">
+          <label for="diagram-text">Architecture diagram</label>
+          <textarea
+            id="diagram-text"
+            name="diagram_text"
+            spellcheck="false"
+            aria-describedby="diagram-help"
+            placeholder="flowchart LR&#10;  Client --> APIGateway[API Gateway]&#10;  APIGateway --> OrderService[Order Service]&#10;  OrderService --> PostgreSQL"
+          ></textarea>
+          <p id="diagram-help" class="hint">
+            Mermaid flowchart or C4, PlantUML, Graphviz DOT, or arrows such as
+            <code>Client -&gt; API Gateway -&gt; Order Service</code>
+          </p>
+        </div>
 
-          <label class="field">
-            <span>Additional context</span>
+        <div class="side-fields">
+          <div class="field">
+            <label for="context">Context</label>
             <textarea
               id="context"
               name="context"
               rows="3"
               placeholder="Public e-commerce checkout API, peak traffic during sales"
             ></textarea>
-          </label>
+          </div>
 
           <div class="field">
-            <span>Diagram image (optional)</span>
+            <span class="label">Diagram image (optional)</span>
             <label class="upload">
               <input
                 id="diagram-image"
                 type="file"
-                accept="image/png,image/jpeg,image/webp,image/gif"
+                accept=".png,.jpg,.jpeg,.webp,.gif,.svg"
+                aria-describedby="image-help"
               />
               <span id="upload-label">Choose an image or drop it here</span>
             </label>
+            <p id="image-help" class="hint">
+              Supported: .png, .jpg, .jpeg, .webp, .gif, .svg
+            </p>
+            <p id="image-error" class="field-error hidden" role="alert"></p>
             <div id="image-preview" class="image-preview hidden"></div>
           </div>
 
+          <div class="field">
+            <label for="review-type">Review type</label>
+            <select id="review-type" name="review_type">
+              <option value="full">Full architecture</option>
+              <option value="design">Design only</option>
+              <option value="security">Security only</option>
+              <option value="cost">Cost risks only</option>
+            </select>
+          </div>
           <div class="row">
-            <label class="field">
-              <span>Review type</span>
-              <select id="review-type" name="review_type">
-                <option value="full">Full architecture review</option>
-                <option value="design">Design only</option>
-                <option value="security">Security only</option>
-                <option value="cost">Cost only</option>
+            <div id="provider-field" class="field hidden">
+              <label for="provider">AI provider</label>
+              <select id="provider" name="provider" aria-describedby="ai-model-help"></select>
+            </div>
+            <div class="field">
+              <label for="review-depth">Depth</label>
+              <select id="review-depth" name="review_depth" aria-describedby="ai-model-help">
+                <option value="basic">Basic (light model)</option>
+                <option value="standard" selected>Standard</option>
+                <option value="deep">Deep (strongest model)</option>
               </select>
-            </label>
-
-            <label class="field">
-              <span>Review depth</span>
-              <select id="review-depth" name="review_depth" aria-describedby="review-depth-help">
-                <option value="basic">Basic — fast</option>
-                <option value="standard" selected>Standard — balanced</option>
-                <option value="deep">Deep — Claude Opus</option>
-              </select>
-            </label>
+            </div>
           </div>
-          <p id="review-depth-help" class="hint">
-            When configured, Basic and Standard use OpenAI, and Deep uses Claude Opus.
-            For full reviews, Basic runs two specialists; Standard and Deep run all five.
+          <p id="ai-model-help" class="hint">
+            A full Basic review runs two specialists; the others run all five.
           </p>
-
-          <label class="check">
-            <input id="use-llm-validator" type="checkbox" />
-            <span>Use optional LLM diagram validator</span>
+          <label id="fresh-field" class="fresh hidden">
+            <input id="fresh" type="checkbox" aria-describedby="fresh-help" />
+            <span>
+              Fresh review only
+              <span id="fresh-help" class="hint">
+                Ask AI again, even if this exact input was reviewed before. This uses
+                new AI calls.
+              </span>
+            </span>
           </label>
+        </div>
 
-          <div class="actions">
-            <button type="submit" id="submit-btn">Run review</button>
-            <button type="button" id="clear-btn" class="ghost">Clear</button>
-          </div>
-        </form>
+        <div class="ai-check">
+          <strong>AI checks your diagram first</strong>
+          <p>
+            When AI review is on, AI decides whether your input is a system
+            architecture and does the whole review. When it is off, a basic word
+            check and simple rules are used instead.
+          </p>
+        </div>
 
-        <section class="panel results" aria-live="polite">
-          <div class="results-header">
-            <h2>Results</h2>
-            <p id="status" class="status">Waiting for a review.</p>
+        <div id="image-reading" class="field image-reading hidden">
+          <label for="image-text">Check what was read from your image</label>
+          <p id="image-text-help" class="hint"></p>
+          <div id="image-model-note" class="model-note hidden" role="status">
+            <p id="image-model-text"></p>
+            <button type="button" id="read-again-btn" class="ghost">Read image again</button>
           </div>
-          <div id="results-body" class="results-body">
-            <p class="empty">
-              Submit a diagram to see scores, findings, and recommendations.
-            </p>
-          </div>
-        </section>
-      </main>
-    </div>
+          <textarea
+            id="image-text"
+            rows="14"
+            spellcheck="false"
+            aria-describedby="image-text-help"
+          ></textarea>
+        </div>
 
+        <div class="actions">
+          <button type="submit" id="submit-btn">Run review</button>
+          <button type="button" id="clear-btn" class="ghost">Clear</button>
+          <p id="status" class="status" role="status"></p>
+        </div>
+      </form>
+
+      <section id="results" class="results" aria-label="Review results" tabindex="-1">
+        <div id="results-body"></div>
+      </section>
+    </main>
+
+    <script src="/static/findings_csv.js"></script>
     <script src="/static/app.js"></script>
   </body>
 </html>

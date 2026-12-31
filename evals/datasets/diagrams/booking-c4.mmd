@@ -1,0 +1,26 @@
+C4Container
+  title Course booking
+  Person(student, "Student")
+  Container(web, "Web App", "React")
+  System_Boundary(platform, "Booking platform") {
+    Container(gw, "API Gateway", "Managed gateway")
+    Container(courses, "Course Service", "Go")
+    Container(booking, "Booking Service", "Go")
+    ContainerDb(redis, "Redis", "Course cache")
+    ContainerDb(db, "PostgreSQL", "Courses and bookings")
+    ContainerQueue(queue, "Booking Queue", "SQS")
+    Container(email, "Email Worker", "Go")
+  }
+  System_Ext(cognito, "Cognito")
+  System_Ext(pay, "Payment Provider")
+  Rel(student, web, "Uses")
+  Rel(web, gw, "Calls", "HTTPS")
+  Rel(gw, cognito, "Checks token")
+  Rel(gw, courses, "Routes")
+  Rel(gw, booking, "Routes")
+  Rel(courses, redis, "Reads")
+  Rel(courses, db, "Reads")
+  Rel(booking, db, "Writes")
+  Rel(booking, pay, "Charges")
+  Rel(booking, queue, "Publishes")
+  Rel(queue, email, "Delivers")

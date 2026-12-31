@@ -1,0 +1,11 @@
+flowchart LR
+  Web[Web App] --> GW[API Gateway]
+  GW --> Cognito[Cognito]
+  GW --> Courses[Course Service]
+  GW --> Booking[Booking Service]
+  Courses --> Redis[(Redis)]
+  Courses --> DB[(PostgreSQL)]
+  Booking --> DB
+  Booking --> Pay[Payment Provider]
+  Booking --> Queue[Booking Queue]
+  Queue --> Email[Email Worker]

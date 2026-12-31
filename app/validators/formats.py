@@ -26,10 +26,14 @@ _MERMAID_EDGE_RE = re.compile(
     re.IGNORECASE,
 )
 _PLANTUML_EDGE_RE = re.compile(r"(?:-->|->|\.\.>|\.>|<--)")
+_PLANTUML_CLASS_RE = re.compile(
+    r"^\s*(?:abstract\s+)?(?:class|enum)\s+\S", re.IGNORECASE | re.MULTILINE
+)
+# Packages and interfaces also appear in class diagrams, so they do not count.
 _PLANTUML_COMPONENT_RE = re.compile(
-    r"\b(?:component|node|database|queue|cloud|rectangle|package|artifact|"
-    r"actor|usecase|interface)\b|\[[^\]]+\]",
-    re.IGNORECASE,
+    r"^\s*(?:component|node|database|queue|cloud|rectangle|artifact)\s+\S"
+    r"|(?:^|[->.])\s*\[[^\]\n]+\]",
+    re.IGNORECASE | re.MULTILINE,
 )
 _GRAPHVIZ_START_RE = re.compile(
     r"^(?:strict\s+)?(?:di)?graph\b",
@@ -172,9 +176,7 @@ def _validate_plantuml(text: str) -> DiagramFormatResult:
             reasons=["PlantUML diagram has no component relationships."],
             normalized_text=text,
         )
-    if re.search(r"\bclass\s+\w+", text, flags=re.IGNORECASE) and not (
-        _PLANTUML_COMPONENT_RE.search(text)
-    ):
+    if _PLANTUML_CLASS_RE.search(text) and not _PLANTUML_COMPONENT_RE.search(text):
         return DiagramFormatResult(
             is_valid=False,
             detected_format="plantuml",
