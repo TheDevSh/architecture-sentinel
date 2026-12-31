@@ -4,7 +4,7 @@ Multi-Agent Architecture Review
 
 ## Objective
 
-Arch Sentinel helps developers get a first-pass review of a system design. It accepts pasted diagram text, an image, or both, and validates the input before running specialist reviews for design, security, cost, availability, and resiliency. Each review returns a score, findings, and recommendations. The cost review points out design choices that waste money; it does not estimate spending, and it needs AI review to be on.
+Arch Sentinel helps developers get a first-pass review of a system design. It accepts pasted diagram text, an image, checked image text, or a combination of those, and validates the input before running specialist reviews for design, security, cost, availability, and resiliency. Each review returns a score, findings, and recommendations. The cost review points out design choices that waste money; it does not estimate spending, and it needs AI review to be on.
 
 The results are a starting point for human review.
 
@@ -36,10 +36,13 @@ arch-sentinel/
 │   │   └── routes/             home, health, and review endpoints
 │   ├── models/                 request, response, and LLM output schemas
 │   ├── prompts/                review and validation prompts
-│   ├── services/               LLM client, image parsing, validate-or-422 gate
+│   ├── services/               LLM client, image parsing, answer cache, validate-or-422 gate
+│   ├── standards/              architecture standards per specialist
 │   ├── validators/             format gate; LLM check (AI on) or rules (AI off)
 │   ├── config.py               environment settings and LLM flags
 │   └── main.py                 FastAPI entry point and static UI hosting
+├── docs/                       cloud architecture guidelines
+├── evals/                      labelled datasets and offline or live scoring
 ├── frontend/                   demo UI (index.html, app.js, styles.css)
 ├── images/                     UI screenshots and screencast
 ├── scripts/                    shared process checks for the local server scripts
@@ -49,9 +52,11 @@ arch-sentinel/
 ├── .python-version
 ├── AGENTS.md                   contributor guide
 ├── Arch-Sentinel-Flow.md       current runtime workflow
+├── Evaluations.md              eval coverage, cost, and results
 ├── LICENSE
 ├── QnA.md                      design rationale
 ├── README.md
+├── RunningCost.md              estimated cost of a review at each depth
 ├── pyproject.toml              project metadata and dependencies
 ├── start.sh                    start the local server in the background
 └── stop.sh                     gracefully stop the local server
@@ -61,23 +66,27 @@ arch-sentinel/
 
 ```mermaid
 flowchart LR
-    API[FastAPI endpoint] --> ORCH[Orchestrator graph]
+    API[FastAPI endpoint] --> GATE[Validate input]
+    GATE --> ONE[Single specialist]
+    GATE --> ORCH[Orchestrator graph]
+    ORCH --> DES[Design agent]
     ORCH --> SEC[Security agent]
     ORCH --> COST[Cost agent]
-    ORCH --> DES[Design agent]
     ORCH --> AVAIL[Availability agent]
-    ORCH --> RESL[Resiliency Agent]
-    SEC --> AGG[Aggregator node]
+    ORCH --> RESL[Resiliency agent]
+    DES --> AGG[Aggregator node]
+    SEC --> AGG
     COST --> AGG
-    DES --> AGG
     AVAIL --> AGG
     RESL --> AGG
-    AGG --> RESP[Combined review response]
+    ONE --> RESP[Review response]
+    AGG --> RESP
 ```
 
+- Validate first — format check, image reading if needed, then the architecture check. Specialists do not run on invalid input.
+- Single-concern routes — `/design`, `/security`, and `/cost` call one agent and skip the graph.
+- Full review — `/full` fans out by `review_depth`. Basic runs design and security; Standard and Deep run all five.
 - State — shared object passed between nodes (diagram text, context, each agent's results).
-- Nodes — each agent is one node; it reads state, runs its logic, writes back findings.
-- Edges — define order: fan-out to agents in parallel, then fan-in to an aggregator.
 - Aggregator — merges findings, computes an overall score, builds the final summary.
 
 ## Key Libraries Used
@@ -317,9 +326,11 @@ The API also runs at `http://localhost:8000`. Interactive OpenAPI documentation 
 The frontend at `/` lets you:
 
 - Paste architecture diagram text in Mermaid, PlantUML, Graphviz DOT, or arrow notation
-- Upload a diagram image (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, or `.svg`; the browser converts SVG to PNG)
+- Add optional context, such as traffic or data sensitivity
+- Upload a diagram image (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, or `.svg`; the browser converts SVG to PNG), then check and correct the text read from it
 - Choose review type (`full`, `design`, `security`, `cost`)
 - See what each depth covers, then choose one (`basic`, `standard`, `deep`)
+- Choose OpenAI or Claude when AI is on, and tick **Fresh review only** to skip reused answers
 - See which model ran, what the review understood, how it was done, what it looked for, and the findings that followed
 - Download the findings as a CSV file
 
@@ -383,7 +394,7 @@ picks it up at the next start. A check with no `sources` is this project's own.
 
 [Cloud architecture guidelines](docs/architecture-guidelines.md) compares the three frameworks side by side.
 
-`score` is `null` when a specialist could not assess the design, which happens for cost without AI review. `overall_score` leaves it out.
+`score` is `null` when a specialist could not assess the design. That happens for cost without AI review, and for a keyword review that found no stated problem. `overall_score` leaves it out.
 
 On `/full`, each entry in `agent_results` also has its own `overview`.
 
@@ -398,6 +409,8 @@ curl http://localhost:8000/health/
 ```bash
 curl http://localhost:8000/api/v1/reviews/
 ```
+
+`GET /api/v1/reviews/options` lists providers that have a key. `POST /api/v1/reviews/read-image` reads an image so the text can be checked before review. See [Arch-Sentinel-Flow.md](Arch-Sentinel-Flow.md) for those request and response fields.
 
 ### Design review
 
@@ -482,7 +495,6 @@ curl -X POST http://localhost:8000/api/v1/reviews/full \
   -H "Content-Type: application/json" \
   -d "{
     \"diagram_image_base64\": \"${IMAGE_B64}\",
-    \"diagram_image_media_type\": \"image/png\",
     \"context\": \"Public e-commerce checkout API\",
     \"review_depth\": \"standard\"
   }"
