@@ -43,7 +43,7 @@ class ScoringTests(unittest.TestCase):
     def test_score_never_goes_below_zero(self) -> None:
         self.assertEqual(score(*["CRITICAL"] * 11), 0)
 
-    def test_one_critical_limits_a_full_review_that_is_otherwise_clean(self) -> None:
+    def test_overall_score_is_a_rounded_average_limited_by_the_worst_finding(self) -> None:
         def review(findings: list[DesignFinding]) -> DesignReviewResponse:
             return DesignReviewResponse(
                 score=score_from_findings(findings),
@@ -60,11 +60,18 @@ class ScoringTests(unittest.TestCase):
                 recommendations=[],
             )
 
-        critical = DesignFinding(
-            severity="CRITICAL", category="Security", issue="x", impact="x", recommendation="x"
-        )
-        for findings, expected in (([critical], 50), ([], 100)):
-            with self.subTest(findings=len(findings)):
+        def finding(severity: Severity) -> DesignFinding:
+            return DesignFinding(
+                severity=severity, category="Security", issue="x", impact="x", recommendation="x"
+            )
+
+        # One Low finding gives 97.5 and 100, which average to 98.75.
+        for findings, expected in (
+            ([], 100),
+            ([finding("LOW")], 98.8),
+            ([finding("CRITICAL")], 50),
+        ):
+            with self.subTest(expected=expected):
                 result = _aggregate_results(
                     {
                         "request": DesignReviewRequest(diagram_text="A -> B"),
