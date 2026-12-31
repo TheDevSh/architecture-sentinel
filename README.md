@@ -44,7 +44,6 @@ arch-sentinel/
 ├── docs/                       cloud architecture guidelines
 ├── evals/                      labelled datasets and offline or live scoring
 ├── frontend/                   demo UI (index.html, app.js, styles.css)
-├── images/                     UI screenshots and screencast
 ├── scripts/                    shared process checks for the local server scripts
 ├── tests/                      validation, provider routing, and startup tests
 ├── .env.example               example environment settings
