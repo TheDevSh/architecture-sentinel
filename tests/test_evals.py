@@ -352,6 +352,13 @@ class GradingTests(unittest.TestCase):
             ("No sign-in is shown for agents.", "missing_auth", True),
             ("Users sign in with Okta.", "missing_auth", False),
             ("Authentication of services to each other is not shown.", "missing_auth", False),
+            ("Authentication between the Cart and Stock services is not shown.", "missing_auth", False),
+            ("It is not shown how a shopper signs in.", "missing_auth", True),
+            (
+                "TLS is stated, but how the services prove identity to each other is not shown.",
+                "missing_transit_encryption",
+                False,
+            ),
             ("No authentication for users, or for services to each other.", "missing_auth", True),
             ("All calls use HTTP.", "missing_encryption", True),
             ("The Cart-to-Stock link is labelled HTTP.", "missing_encryption", True),

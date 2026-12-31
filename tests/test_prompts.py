@@ -43,10 +43,10 @@ class PromptTests(unittest.TestCase):
         self.assertIn("service mesh or mutual TLS", system)
         self.assertIn("silence is not a flaw", system)
 
-    def test_unshown_service_authentication_is_one_medium_finding(self) -> None:
+    def test_unshown_service_authentication_is_one_low_finding(self) -> None:
         system = SECURITY_REVIEW_PROMPT.format_messages(diagram_text="x", context="x")[0].text
-        self.assertIn("at most one finding for\nthe whole system", system)
-        self.assertIn('Nothing shows how they do it: MEDIUM, worded as "not shown"', system)
+        self.assertIn("at most one finding for the whole system", system)
+        self.assertIn('Nothing shows how they do it: LOW, worded as "not shown"', system)
 
 
 class ImageTranscriptionTests(unittest.TestCase):

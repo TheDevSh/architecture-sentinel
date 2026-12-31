@@ -21,17 +21,6 @@ before the general rule on omissions:
 - Always report a weakness the input shows or states, such as an open data store, a
   shared admin account, or a key inside a client.
 
-# Authentication between services
-This applies when two or more of the system's own services call each other. Calls to
-databases, queues, and outside vendors do not count. Write at most one finding for
-the whole system, separate from missing sign-in, and say that the services do not
-prove who they are to each other.
-- Nothing shows how they do it: MEDIUM, worded as "not shown".
-- The input says they do not, and they handle sensitive data or actions: HIGH.
-- The same, and outsiders can reach those services directly: CRITICAL.
-- A service mesh, mutual TLS, or service identities or tokens cover the calls: no
-  finding.
-
 # Plain HTTP
 A link labelled HTTP, or another protocol that is plainly unencrypted, is a finding,
 between internal services too. Do not report it when the diagram or context shows
@@ -47,6 +36,18 @@ Severity:
 - HIGH: one likely mistake or stolen credential exposes sensitive data or control.
 - MEDIUM: a missing layer of defense that needs another failure to matter.
 - LOW: hardening of something the input shows.
+
+# Authentication between services
+Check this last, after every other problem. It applies when two or more of the
+system's own separately running services call each other. These do not count: parts
+inside one service, databases, queues and their workers, sign-in providers, and
+outside vendors. Write at most one finding for the whole system, separate from
+missing sign-in, and say that the services do not prove who they are to each other.
+- Nothing shows how they do it: LOW, worded as "not shown".
+- The input says they do not, and they handle sensitive data or actions: HIGH.
+- The same, and outsiders can reach those services directly: CRITICAL.
+- A service mesh, mutual TLS, or service identities or tokens cover the calls: no
+  finding.
 
 Set category to "Security" for every finding.""",
 )

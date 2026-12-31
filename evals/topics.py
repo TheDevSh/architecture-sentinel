@@ -33,16 +33,23 @@ _ALWAYS_ON = (
 # Skips findings about encryption at rest only.
 _IN_TRANSIT = r"^(?!(?!.*transit).*\bat rest\b)"
 
+# Skips findings that are only about services proving who they are to each other.
+_SERVICE_AUTH = (
+    r"\b(?:each other|one another|authentication between|service-to-service authentication is)\b"
+)
+_NOT_SERVICE_AUTH = (
+    rf"^(?!(?!.*\b(?:users?|customers?|clients?|callers?|patients?|admins?|public|"
+    rf"(?:sign|log)s?[- ]?in|encrypt\w*|unencrypted|plain ?text|http)\b).*{_SERVICE_AUTH})"
+)
+
 TOPICS: dict[str, tuple[str, ...]] = {
-    # About people and outside callers: skips findings on services trusting each other.
     "missing_auth": (
         rf"{_ABSENT}|unauthenticated|unauthorized",
-        r"authenticat|authoriz|\bauth\b|identity|\b(?:sign|log)[- ]?in\b",
-        r"^(?!(?!.*\b(?:users?|customers?|clients?|admins?|public|(?:sign|log)[- ]?in)\b)"
-        r".*\b(?:each other|one another)\b)",
+        r"authenticat|authoriz|\bauth\b|identity|\b(?:sign|log)s?[- ]?in\b",
+        _NOT_SERVICE_AUTH,
     ),
     "missing_encryption": _ENCRYPTION_GAP,
-    "missing_transit_encryption": (*_ENCRYPTION_GAP, _IN_TRANSIT),
+    "missing_transit_encryption": (*_ENCRYPTION_GAP, _IN_TRANSIT, _NOT_SERVICE_AUTH),
     # Narrow: skips findings limited to traffic between internal components.
     "missing_client_encryption": (
         *_ENCRYPTION_GAP,
